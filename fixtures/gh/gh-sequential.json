@@ -1,0 +1,177 @@
+{
+  "format": "activity-diagram-layout",
+  "version": 2,
+  "meta": {
+    "hierarchy": {
+      "rootId": "root",
+      "activities": {
+        "sub": {
+          "format": "activity-diagram-layout",
+          "version": 2,
+          "meta": {
+            "layoutState": "restored",
+            "savedAt": "2026-12-11T06:50:08.633Z"
+          },
+          "lanes": [
+            {
+              "id": "L",
+              "name": "Activity",
+              "x": 0,
+              "width": 400,
+              "height": 316,
+              "order": 0
+            }
+          ],
+          "nodes": [
+            {
+              "id": "validate",
+              "label": "Validate",
+              "x": 120,
+              "y": 90,
+              "type": "action",
+              "lane": "L",
+              "width": 126,
+              "height": 46
+            },
+            {
+              "id": "charge",
+              "label": "Charge",
+              "x": 120,
+              "y": 230,
+              "type": "action",
+              "lane": "L",
+              "width": 126,
+              "height": 46
+            }
+          ],
+          "edges": [
+            {
+              "id": "do",
+              "from": "validate",
+              "to": "charge",
+              "flowKind": "control",
+              "kind": "control",
+              "waypoints": [],
+              "manual": false,
+              "sourcePort": {
+                "side": "bottom",
+                "ratio": 0.5
+              },
+              "targetPort": {
+                "side": "top",
+                "ratio": 0.5
+              }
+            }
+          ],
+          "regions": [],
+          "notes": []
+        }
+      }
+    },
+    "name": "gh-sequential",
+    "title": "GH 1 · Sequential subactivity",
+    "layoutState": "restored"
+  },
+  "lanes": [
+    {
+      "id": "L",
+      "name": "Activity",
+      "x": 0,
+      "width": 1440,
+      "height": 436,
+      "order": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "receive",
+      "label": "Receive",
+      "x": 40,
+      "y": 350,
+      "type": "action",
+      "lane": "L",
+      "width": 126,
+      "height": 46
+    },
+    {
+      "id": "sub",
+      "label": "Process",
+      "x": 640,
+      "y": 350,
+      "type": "action",
+      "lane": "L",
+      "width": 126,
+      "height": 46,
+      "subactivityId": "sub",
+      "expandedGeometry": {
+        "width": 640,
+        "height": 560
+      },
+      "semanticType": "StructuredActivityNode"
+    },
+    {
+      "id": "ship",
+      "label": "Ship",
+      "x": 1240,
+      "y": 350,
+      "type": "action",
+      "lane": "L",
+      "width": 126,
+      "height": 46
+    }
+  ],
+  "edges": [
+    {
+      "id": "in",
+      "from": "receive",
+      "to": "sub",
+      "flowKind": "control",
+      "targetEndpoint": {
+        "activityId": "sub",
+        "nodeId": "validate",
+        "port": {
+          "side": "left",
+          "ratio": 0.5
+        }
+      },
+      "sourcePort": {
+        "side": "right",
+        "ratio": 0.5
+      },
+      "targetPort": {
+        "side": "left",
+        "ratio": 0.4
+      },
+      "kind": "control",
+      "waypoints": [],
+      "manual": false
+    },
+    {
+      "id": "out",
+      "from": "sub",
+      "to": "ship",
+      "flowKind": "control",
+      "sourceEndpoint": {
+        "activityId": "sub",
+        "nodeId": "charge",
+        "port": {
+          "side": "right",
+          "ratio": 0.5
+        }
+      },
+      "sourcePort": {
+        "side": "right",
+        "ratio": 0.6
+      },
+      "targetPort": {
+        "side": "left",
+        "ratio": 0.5
+      },
+      "kind": "control",
+      "waypoints": [],
+      "manual": false
+    }
+  ],
+  "regions": [],
+  "notes": []
+}

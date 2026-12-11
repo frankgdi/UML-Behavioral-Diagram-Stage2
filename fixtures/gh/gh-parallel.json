@@ -1,0 +1,284 @@
+{
+  "format": "activity-diagram-layout",
+  "version": 2,
+  "meta": {
+    "hierarchy": {
+      "rootId": "root",
+      "activities": {
+        "sub": {
+          "format": "activity-diagram-layout",
+          "version": 2,
+          "meta": {
+            "layoutState": "restored",
+            "savedAt": "2026-12-11T06:50:08.650Z"
+          },
+          "lanes": [
+            {
+              "id": "L",
+              "name": "Activity",
+              "x": 0,
+              "width": 540,
+              "height": 350,
+              "order": 0
+            }
+          ],
+          "nodes": [
+            {
+              "id": "fork",
+              "label": "",
+              "x": 210,
+              "y": 70,
+              "type": "fork",
+              "lane": "L",
+              "width": 120,
+              "height": 10
+            },
+            {
+              "id": "a",
+              "label": "Pack",
+              "x": 70,
+              "y": 180,
+              "type": "action",
+              "lane": "L",
+              "width": 126,
+              "height": 46
+            },
+            {
+              "id": "b",
+              "label": "Invoice",
+              "x": 350,
+              "y": 180,
+              "type": "action",
+              "lane": "L",
+              "width": 126,
+              "height": 46
+            },
+            {
+              "id": "join",
+              "label": "",
+              "x": 210,
+              "y": 300,
+              "type": "join",
+              "lane": "L",
+              "width": 120,
+              "height": 10
+            }
+          ],
+          "edges": [
+            {
+              "id": "fa",
+              "from": "fork",
+              "to": "a",
+              "flowKind": "control",
+              "kind": "control",
+              "waypoints": [
+                {
+                  "x": 270,
+                  "y": 166
+                },
+                {
+                  "x": 133,
+                  "y": 166
+                }
+              ],
+              "manual": false,
+              "sourcePort": {
+                "side": "bottom",
+                "ratio": 0.5
+              },
+              "targetPort": {
+                "side": "top",
+                "ratio": 0.5
+              }
+            },
+            {
+              "id": "fb",
+              "from": "fork",
+              "to": "b",
+              "flowKind": "control",
+              "kind": "control",
+              "waypoints": [
+                {
+                  "x": 270,
+                  "y": 166
+                },
+                {
+                  "x": 413,
+                  "y": 166
+                }
+              ],
+              "manual": false,
+              "sourcePort": {
+                "side": "bottom",
+                "ratio": 0.5
+              },
+              "targetPort": {
+                "side": "top",
+                "ratio": 0.5
+              }
+            },
+            {
+              "id": "aj",
+              "from": "a",
+              "to": "join",
+              "flowKind": "control",
+              "kind": "control",
+              "waypoints": [
+                {
+                  "x": 133,
+                  "y": 286
+                },
+                {
+                  "x": 270,
+                  "y": 286
+                }
+              ],
+              "manual": false,
+              "sourcePort": {
+                "side": "bottom",
+                "ratio": 0.5
+              },
+              "targetPort": {
+                "side": "top",
+                "ratio": 0.5
+              }
+            },
+            {
+              "id": "bj",
+              "from": "b",
+              "to": "join",
+              "flowKind": "control",
+              "kind": "control",
+              "waypoints": [
+                {
+                  "x": 413,
+                  "y": 286
+                },
+                {
+                  "x": 270,
+                  "y": 286
+                }
+              ],
+              "manual": false,
+              "sourcePort": {
+                "side": "bottom",
+                "ratio": 0.5
+              },
+              "targetPort": {
+                "side": "top",
+                "ratio": 0.5
+              }
+            }
+          ],
+          "regions": [],
+          "notes": []
+        }
+      }
+    },
+    "name": "gh-parallel",
+    "title": "GH 4 · Fork / Join",
+    "layoutState": "restored"
+  },
+  "lanes": [
+    {
+      "id": "L",
+      "name": "Activity",
+      "x": 0,
+      "width": 1440,
+      "height": 436,
+      "order": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "receive",
+      "label": "Receive",
+      "x": 40,
+      "y": 350,
+      "type": "action",
+      "lane": "L",
+      "width": 126,
+      "height": 46
+    },
+    {
+      "id": "sub",
+      "label": "Process",
+      "x": 640,
+      "y": 350,
+      "type": "action",
+      "lane": "L",
+      "width": 126,
+      "height": 46,
+      "subactivityId": "sub",
+      "expandedGeometry": {
+        "width": 640,
+        "height": 560
+      },
+      "semanticType": "StructuredActivityNode"
+    },
+    {
+      "id": "ship",
+      "label": "Ship",
+      "x": 1240,
+      "y": 350,
+      "type": "action",
+      "lane": "L",
+      "width": 126,
+      "height": 46
+    }
+  ],
+  "edges": [
+    {
+      "id": "in",
+      "from": "receive",
+      "to": "sub",
+      "flowKind": "control",
+      "targetEndpoint": {
+        "activityId": "sub",
+        "nodeId": "fork",
+        "port": {
+          "side": "left",
+          "ratio": 0.5
+        }
+      },
+      "sourcePort": {
+        "side": "right",
+        "ratio": 0.5
+      },
+      "targetPort": {
+        "side": "left",
+        "ratio": 0.4
+      },
+      "kind": "control",
+      "waypoints": [],
+      "manual": false
+    },
+    {
+      "id": "out",
+      "from": "sub",
+      "to": "ship",
+      "flowKind": "control",
+      "sourceEndpoint": {
+        "activityId": "sub",
+        "nodeId": "join",
+        "port": {
+          "side": "right",
+          "ratio": 0.5
+        }
+      },
+      "sourcePort": {
+        "side": "right",
+        "ratio": 0.6
+      },
+      "targetPort": {
+        "side": "left",
+        "ratio": 0.5
+      },
+      "kind": "control",
+      "waypoints": [],
+      "manual": false
+    }
+  ],
+  "regions": [],
+  "notes": []
+}

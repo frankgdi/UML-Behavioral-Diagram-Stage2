@@ -74,6 +74,7 @@
         o.type = kind;
         if (typ !== undefined && !AL.TYPES.includes(typ) && !o.objectType) o.objectType = String(typ);
       } else o.type = AL.normType(typ ?? kind);
+      if (typ && typ !== o.type && (o.subactivityId != null || /^(StructuredActivityNode|CallBehaviorAction|ObjectNode)$/i.test(typ))) o.semanticType = o.semanticType || String(typ);
       delete o.kind; delete o.nodeType;
       if (Array.isArray(o.pins) && UML) o.pins = o.pins.map(UML.cleanPin); else delete o.pins;
       if (o.type !== 'action' && o.label === o.id && /^(start|end|initial|final|fork|join|merge)/i.test(o.id)) o.label = '';
@@ -143,7 +144,7 @@
       if (guard !== undefined && guard !== '') o.label = String(guard); else delete o.label;
       if (name !== undefined && name !== '' && String(name) !== o.label) o.name = String(name); else delete o.name;
       delete o.guard;
-      const kind = String(o.kind || (EDGE_KINDS.includes(o.type) ? o.type : '') || 'control');
+      const kind = String(o.kind || (EDGE_KINDS.includes(o.flowKind) ? o.flowKind : '') || (EDGE_KINDS.includes(o.type) ? o.type : '') || 'control');
       o.kind = EDGE_KINDS.includes(kind) ? kind : 'control';
       delete o.type;
       const wps = pick(o, ['waypoints', 'points', 'bendpoints']);

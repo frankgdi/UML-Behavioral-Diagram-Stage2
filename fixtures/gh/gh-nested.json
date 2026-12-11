@@ -1,0 +1,287 @@
+{
+  "format": "activity-diagram-layout",
+  "version": 2,
+  "meta": {
+    "hierarchy": {
+      "rootId": "root",
+      "activities": {
+        "sub": {
+          "format": "activity-diagram-layout",
+          "version": 2,
+          "meta": {
+            "layoutState": "restored",
+            "savedAt": "2026-12-11T06:50:08.638Z"
+          },
+          "lanes": [
+            {
+              "id": "L",
+              "name": "Activity",
+              "x": 0,
+              "width": 740,
+              "height": 316,
+              "order": 0
+            }
+          ],
+          "nodes": [
+            {
+              "id": "validate",
+              "label": "Validate",
+              "x": 40,
+              "y": 230,
+              "type": "action",
+              "lane": "L",
+              "width": 126,
+              "height": 46
+            },
+            {
+              "id": "payment",
+              "label": "Payment",
+              "x": 300,
+              "y": 230,
+              "type": "call",
+              "lane": "L",
+              "width": 126,
+              "height": 46,
+              "subactivityId": "payment",
+              "expandedGeometry": {
+                "width": 340,
+                "height": 300
+              },
+              "semanticType": "CallBehaviorAction"
+            },
+            {
+              "id": "confirm",
+              "label": "Confirm",
+              "x": 550,
+              "y": 230,
+              "type": "action",
+              "lane": "L",
+              "width": 126,
+              "height": 46
+            }
+          ],
+          "edges": [
+            {
+              "id": "v-p",
+              "from": "validate",
+              "to": "payment",
+              "flowKind": "control",
+              "targetEndpoint": {
+                "activityId": "payment",
+                "nodeId": "authorize",
+                "port": {
+                  "side": "left",
+                  "ratio": 0.5
+                }
+              },
+              "kind": "control",
+              "waypoints": [],
+              "manual": false,
+              "sourcePort": {
+                "side": "right",
+                "ratio": 0.5
+              },
+              "targetPort": {
+                "side": "left",
+                "ratio": 0.5
+              }
+            },
+            {
+              "id": "p-c",
+              "from": "payment",
+              "to": "confirm",
+              "flowKind": "control",
+              "sourceEndpoint": {
+                "activityId": "payment",
+                "nodeId": "transfer",
+                "port": {
+                  "side": "right",
+                  "ratio": 0.5
+                }
+              },
+              "kind": "control",
+              "waypoints": [],
+              "manual": false,
+              "sourcePort": {
+                "side": "right",
+                "ratio": 0.5
+              },
+              "targetPort": {
+                "side": "left",
+                "ratio": 0.5
+              }
+            }
+          ],
+          "regions": [],
+          "notes": []
+        },
+        "payment": {
+          "format": "activity-diagram-layout",
+          "version": 2,
+          "meta": {
+            "layoutState": "restored",
+            "savedAt": "2026-12-11T06:50:08.639Z"
+          },
+          "lanes": [
+            {
+              "id": "L",
+              "name": "Activity",
+              "x": 0,
+              "width": 300,
+              "height": 276,
+              "order": 0
+            }
+          ],
+          "nodes": [
+            {
+              "id": "authorize",
+              "label": "Authorize",
+              "x": 65,
+              "y": 80,
+              "type": "action",
+              "lane": "L",
+              "width": 126,
+              "height": 46
+            },
+            {
+              "id": "transfer",
+              "label": "Transfer",
+              "x": 65,
+              "y": 190,
+              "type": "action",
+              "lane": "L",
+              "width": 126,
+              "height": 46
+            }
+          ],
+          "edges": [
+            {
+              "id": "transfer-flow",
+              "from": "authorize",
+              "to": "transfer",
+              "flowKind": "control",
+              "kind": "control",
+              "waypoints": [],
+              "manual": false,
+              "sourcePort": {
+                "side": "bottom",
+                "ratio": 0.5
+              },
+              "targetPort": {
+                "side": "top",
+                "ratio": 0.5
+              }
+            }
+          ],
+          "regions": [],
+          "notes": []
+        }
+      }
+    },
+    "name": "gh-nested",
+    "title": "GH 2 · Three-level hierarchy",
+    "layoutState": "restored"
+  },
+  "lanes": [
+    {
+      "id": "L",
+      "name": "Activity",
+      "x": 0,
+      "width": 1440,
+      "height": 436,
+      "order": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "receive",
+      "label": "Receive",
+      "x": 40,
+      "y": 350,
+      "type": "action",
+      "lane": "L",
+      "width": 126,
+      "height": 46
+    },
+    {
+      "id": "sub",
+      "label": "Process",
+      "x": 640,
+      "y": 350,
+      "type": "action",
+      "lane": "L",
+      "width": 126,
+      "height": 46,
+      "subactivityId": "sub",
+      "expandedGeometry": {
+        "width": 640,
+        "height": 560
+      },
+      "semanticType": "StructuredActivityNode"
+    },
+    {
+      "id": "ship",
+      "label": "Ship",
+      "x": 1240,
+      "y": 350,
+      "type": "action",
+      "lane": "L",
+      "width": 126,
+      "height": 46
+    }
+  ],
+  "edges": [
+    {
+      "id": "in",
+      "from": "receive",
+      "to": "sub",
+      "flowKind": "control",
+      "targetEndpoint": {
+        "activityId": "sub",
+        "nodeId": "validate",
+        "port": {
+          "side": "left",
+          "ratio": 0.5
+        }
+      },
+      "sourcePort": {
+        "side": "right",
+        "ratio": 0.5
+      },
+      "targetPort": {
+        "side": "left",
+        "ratio": 0.4
+      },
+      "kind": "control",
+      "waypoints": [],
+      "manual": false
+    },
+    {
+      "id": "out",
+      "from": "sub",
+      "to": "ship",
+      "flowKind": "control",
+      "sourceEndpoint": {
+        "activityId": "sub",
+        "nodeId": "confirm",
+        "port": {
+          "side": "right",
+          "ratio": 0.5
+        }
+      },
+      "sourcePort": {
+        "side": "right",
+        "ratio": 0.6
+      },
+      "targetPort": {
+        "side": "left",
+        "ratio": 0.5
+      },
+      "kind": "control",
+      "waypoints": [],
+      "manual": false
+    }
+  ],
+  "regions": [],
+  "notes": []
+}

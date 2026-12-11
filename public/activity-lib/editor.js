@@ -9,6 +9,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
   const isActive = typeof opts.isActive === 'function' ? opts.isActive : () => true;
   const AL = window.ActivityLayout, M = window.ActivityModel, SAMPLES = window.ActivitySamples, ST = window.ActivityStorage;
   const UML = window.ActivityUML;
+  const GH = window.ActivityHierarchy, GHS = window.ActivityHierarchySamples;
   // UML node kinds (PrettyAD symbols) with their names in the editor
   const TYPES = [
     ['action', '動作 Action'], ['call', '呼叫行為 CallBehaviorAction'], ['accept', '接收事件 AcceptEventAction'],
@@ -25,6 +26,36 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
   const $$ = sel => rootEl.querySelectorAll(sel);
   const svg = $('#canvas');
   let destroyed = false;
+  let rootDoc = null, activityPath = [], ghView = GH.newView(), savedBase = null;
+  let hasFitted = false;
+  const isHierarchical = () => !!rootDoc?.meta?.hierarchy;
+  const childStorageKey = () => 'gh:view:' + state.name + ':' + JSON.stringify(activityPath);
+  function syncRoot() {
+    if (!activityPath.length) rootDoc = state.doc;
+    else {
+      const parent = GH.graphAt(rootDoc, activityPath.slice(0,-1));
+      const id = GH.childId(rootDoc, M.nodeById(parent, activityPath.at(-1)));
+      if (id) GH.library(rootDoc)[id] = state.doc;
+    }
+  }
+  function persistView() {
+    if (!isHierarchical()) return;
+    ghView.viewport = {...state.view};
+    if (!activityPath.length) rootDoc.meta.hierarchyView = JSON.parse(JSON.stringify(ghView));
+    else try { sessionStorage.setItem(childStorageKey(), JSON.stringify(ghView)); } catch {}
+  }
+  function prepareShared() {
+    syncRoot();
+    persistView();
+    return GH.serialize(rootDoc);
+  }
+  function updateGHControls() {
+    $('#gh-controls').hidden = !isHierarchical();
+    $('#gh-external-option').hidden = !activityPath.length;
+    $('#gh-depth').value = String(ghView.depth);
+    $('#gh-external').checked = ghView.external;
+    $('#gh-context').textContent = activityPath.length ? 'Child: ' + activityPath.join(' / ') : 'Root';
+  }
 
   const state = {
     doc: null, name: 'untitled',
@@ -39,7 +70,12 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
   // ------------------------------------------------------------ utils --
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const r1 = v => Math.round(v * 10) / 10;
-  const snapshot = () => JSON.stringify(state.doc);
+  const snapshot = () => {syncRoot(); return JSON.stringify(isHierarchical()?rootDoc:state.doc);};
+  function restoreSnapshot(text) {
+    const parsed=JSON.parse(text);
+    if(isHierarchical()) {rootDoc=parsed; state.doc=GH.graphAt(rootDoc,activityPath)||rootDoc;}
+    else state.doc=parsed;
+  }
   let toastTimer = 0;
   function toast(msg, ms) {
     const t = $('#toast');
@@ -74,14 +110,14 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
   function undo() {
     if (!state.undo.length) return;
     state.redo.push(snapshot());
-    state.doc = JSON.parse(state.undo.pop());
+    restoreSnapshot(state.undo.pop());
     state.dirty = true;
     validateSelection(); afterChange(); renderProps();
   }
   function redo() {
     if (!state.redo.length) return;
     state.undo.push(snapshot());
-    state.doc = JSON.parse(state.redo.pop());
+    restoreSnapshot(state.redo.pop());
     state.dirty = true;
     validateSelection(); afterChange(); renderProps();
   }
@@ -93,6 +129,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
   }
   function afterChange() {
     M.syncLanes(state.doc);
+    syncRoot();
     requestRender();
     scheduleMetrics();
     updateStatus();
@@ -203,7 +240,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
       if (e) {
         const pts = M.edgePoints(doc, e);
         if (pts.length >= 2) s += `<path class="sel-edge" d="${pathOf(pts)}"/>`;
-        for (let i = 0; i + 1 < pts.length; i++) {
+        for (let i = 0; i + 1 < pts.length && !(ghScene?.children.has(e.from) || ghScene?.children.has(e.to)); i++) {
           const a = pts[i], b = pts[i + 1];
           const len = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
           if (len < 8) continue;
@@ -226,24 +263,89 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     return s;
   }
 
+  // Reuse PrettyAD for every graph; only hierarchy boundaries and continuation
+  // strokes are presentation overlays. Never write projected geometry to model.
+  let ghScene = null, nestedSelection = null;
+  function projectedDrawing(scene) {
+    const copy = JSON.parse(JSON.stringify(scene.projected));
+    // Suppress the label inside expanded actions; the hierarchy frame supplies it.
+    copy.nodes.forEach(n => { if (scene.children.get(n.id)?.mode !== 'collapsed' && scene.children.has(n.id)) n.label = ''; });
+    let markup = UML.drawingMarkup(UML.toPadModel(copy,e=>M.edgePoints(copy,e), { noLanes: scene.path.length > activityPath.length }));
+    // Isolate SVG definitions across recursive drawings.
+    const prefix = 'gh-' + scene.path.map(v => Array.from(v).map(c=>c.codePointAt(0).toString(16)).join('_')).join('-') + '-';
+    const ids = new Set(Array.from(markup.matchAll(/\bid="([^"]+)"/g), m=>m[1]));
+    for (const id of ids) {
+      markup = markup.split('id="' + id + '"').join('id="' + prefix + id + '"').split('url(#' + id + ')').join('url(#' + prefix + id + ')');
+    }
+    return markup;
+  }
+  function nestedHits(scene) {
+    return scene.projected.nodes.filter(n=>!scene.children.has(n.id)).map(n=>{
+      const path=[...scene.path,n.id], active=JSON.stringify(path)===JSON.stringify(nestedSelection);
+      return `<rect data-gh-node-path="${esc(JSON.stringify(path))}" x="${n.x-3}" y="${n.y-3}" width="${n.width+6}" height="${n.height+6}" fill="transparent" stroke="${active?'#ff8a00':'none'}" stroke-width="2" cursor="grab"><title>${esc(n.label||n.id)}</title></rect>`;
+    }).join('');
+  }
+  function hierarchyMarkup(scene) {
+    let output = '';
+    for (const entry of scene.children.values()) {
+      const n = entry.box, mode = entry.mode, p = esc(JSON.stringify(entry.path));
+      const collapsed = mode === 'collapsed';
+      const selectedBox = (scene.path.length === activityPath.length && selected('node', n.id)) || JSON.stringify(entry.path)===JSON.stringify(nestedSelection);
+      output += `<g data-gh-path="${p}" data-gh-mode="${mode}"><rect x="${n.x}" y="${n.y}" width="${n.width}" height="${n.height}" rx="8" fill="${collapsed?'#eff6ff':'#f8fafc'}" stroke="${selectedBox?'#ff8a00':'#24549b'}" stroke-width="${collapsed?3:2}" ${collapsed?'':'stroke-dasharray="3 4"'} data-gh-path="${p}"/>`;
+      if (!collapsed) {
+        output += `<text x="${n.x+10}" y="${n.y+17}" font-size="12" fill="#24549b" font-weight="bold">${esc(n.label)} · ${mode}</text>`;
+        if (entry.child) {
+          const t=entry.transform;
+          output += `<g transform="translate(${t.x} ${t.y}) scale(${t.k})" opacity="${mode==='faded'?.25:1}">${projectedDrawing(entry.child)}${nestedHits(entry.child)}${hierarchyMarkup(entry.child)}</g>`;
+          for (const link of GH.continuations(scene,entry)) {
+            const object = GH.edgeKind(link.edge) === 'object';
+            output += `<path d="${pathOf(link.points)}" fill="none" stroke="${object?'#087d78':'#334155'}" stroke-width="1.5" ${object?'stroke-dasharray="5 3"':''} ${link.side==='target'?'marker-end="url(#gh-'+(object?'object':'control')+'-arrow)"':''} pointer-events="none"/>`;
+          }
+        }
+      } else output += `<text x="${n.x+n.width/2}" y="${n.y+n.height/2+4}" font-size="12" text-anchor="middle" fill="#24549b">${esc(n.label)} ▸</text>`;
+      output += '</g>';
+    }
+    return output;
+  }
+  const ghDefs = '<defs><marker id="gh-control-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1L9 5L0 9" fill="none" stroke="#334155"/></marker><marker id="gh-object-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1L9 5L0 9" fill="none" stroke="#087d78"/></marker></defs>';
+  function externalMarkup(scene) {
+    if (!activityPath.length || !ghView.external) return '';
+    let out = '';
+    const b=scene.bounds, counts={target:0,source:0};
+    for (const link of GH.externalConnections(rootDoc,activityPath)) {
+      const incoming=link.side==='target', i=counts[link.side]++, x=incoming?b.x-168:b.x+b.width+48, y=b.y+48+i*55;
+      const node=link.endpoint && M.nodeById(scene.projected,String(link.endpoint.nodeId));
+      const inside=node?AL.portPoint(node,link.endpoint.port||{side:incoming?'left':'right',ratio:.5}):{x:incoming?b.x:b.x+b.width,y};
+      const outside={x:incoming?x+120:x,y:y+15}, object=GH.edgeKind(link.edge)==='object';
+      const pts=incoming?[outside,{x:inside.x,y:outside.y},inside]:[inside,{x:inside.x,y:outside.y},outside];
+      out += `<g data-gh-external="${esc(link.edge.id)}"><rect x="${x}" y="${y}" width="120" height="30" rx="4" fill="#f0fdfa" stroke="#087d78" stroke-dasharray="4 3"/><text x="${x+60}" y="${y+18}" text-anchor="middle" font-size="11">${esc(link.externalNode?.label||'Activity interface')}</text><path d="${pathOf(pts)}" fill="none" stroke="${object?'#087d78':'#334155'}" ${object?'stroke-dasharray="5 3"':''} marker-end="url(#gh-${object?'object':'control'}-arrow)"/><text x="${x+60}" y="${y+43}" font-size="10" text-anchor="middle">${esc(link.edge.label||link.edge.id)} · ${object?'object':'control'}</text></g>`;
+    }
+    return out;
+  }
+
   function render() {
     const doc = state.doc;
-    if (!doc) return;
+    if (!doc || destroyed) return;
+    syncRoot();
+    ghScene = isHierarchical() ? GH.scene(rootDoc, ghView, activityPath) : null;
+    const visualDoc = ghScene?.projected || doc;
     const v = state.view;
     let drawing = '';
-    try { drawing = UML.drawingMarkup(M.toDrawing(doc)); } catch (err) { console.error(err); drawing = ''; toast('繪圖錯誤：' + err.message, 5000); }
+    try { drawing = ghScene ? projectedDrawing(ghScene) : UML.drawingMarkup(M.toDrawing(doc)); } catch (err) { console.error(err); drawing = ''; toast('繪圖錯誤：' + err.message, 5000); }
     svg.innerHTML =
       `<g id="vp" transform="translate(${r1(v.x)} ${r1(v.y)}) scale(${v.k})">` +
-      `<g class="lanes">${laneMarkup(doc)}</g>` +
+      `<g class="lanes">${laneMarkup(visualDoc)}</g>` +
       `<g class="drawing" pointer-events="none">${drawing}</g>` +
-      `<g class="hits">${hitMarkup(doc)}</g>` +
+      `<g class="hits">${hitMarkup(visualDoc)}</g>` +
       `<g class="lane-ui">${laneUiMarkup(doc)}</g>` +
-      `<g class="overlay">${overlayMarkup(doc)}</g></g>`;
+      `<g class="overlay">${overlayMarkup(visualDoc)}</g>` +
+      (ghScene ? ghDefs + hierarchyMarkup(ghScene) + externalMarkup(ghScene) : '') + `</g>`;
     svg.setAttribute('class', 'mode-' + state.mode + (state.drag && state.drag.type === 'pan' ? ' panning' : ''));
     $('#zoom-label').textContent = Math.round(v.k * 100) + '%';
     $$('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
     $('[data-action=undo]').disabled = !state.undo.length;
     $('[data-action=redo]').disabled = !state.redo.length;
+    persistView();
     const src = doc.meta && doc.meta.source && doc.meta.source.processAlgebra;
     $('[data-action=structured-layout]').hidden = !src;
   }
@@ -252,6 +354,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     const v = state.view;
     if (vp) vp.setAttribute('transform', `translate(${r1(v.x)} ${r1(v.y)}) scale(${v.k})`);
     $('#zoom-label').textContent = Math.round(v.k * 100) + '%';
+    persistView();
   }
   function zoomBy(factor) {
     const rect = svg.getBoundingClientRect();
@@ -275,16 +378,29 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     const doc = state.doc;
     const rect = svg.getBoundingClientRect();
     if (!doc || !rect || rect.width < 40 || rect.height < 40) return;
-    const b = drawingBounds(doc);
+    let b = drawingBounds(doc);
+    if (isHierarchical()) {
+      const scene = GH.scene(rootDoc,ghView,activityPath), h=scene.bounds;
+      b = {l:Math.min(b.l,h.x),t:Math.min(b.t,h.y),r:Math.max(b.r,h.x+h.width),b:Math.max(b.b,h.y+h.height)};
+      if(activityPath.length && ghView.external) {b.l-=185;b.r+=185;b.b=Math.max(b.b, GH.externalConnections(rootDoc,activityPath).length*55+80);}
+    }
     const W = b.r - b.l, H = b.b - b.t;
     const k = Math.max(0.2, Math.min(1.4, (rect.width - 40) / W, (rect.height - 40) / H));
     state.view = { k, x: Math.max(20, (rect.width - W * k) / 2) - b.l * k, y: 20 - b.t * k };
+    hasFitted = true;
+    persistView();
     render();
   }
 
   // ----------------------------------------------------------- export --
-  function exportJSON() { download(ST.safeName(state.name) + '.json', JSON.stringify(M.serialize(state.doc), null, 2), 'application/json'); }
-  function exportSVGText() { return UML.exportSVG(M.toDrawing(state.doc), state.name); }
+  function exportJSON() { download(ST.safeName(state.name) + '.json', JSON.stringify(isHierarchical()?prepareShared():M.serialize(state.doc), null, 2), 'application/json'); }
+  function exportSVGText() {
+    if (!isHierarchical()) return UML.exportSVG(M.toDrawing(state.doc), state.name);
+    syncRoot();
+    const scene=GH.scene(rootDoc,ghView,activityPath), b=scene.bounds, pad=activityPath.length&&ghView.external?200:24;
+    const w=Math.ceil(b.width+pad*2), h=Math.ceil(Math.max(b.height+pad*2, activityPath.length&&ghView.external?GH.externalConnections(rootDoc,activityPath).length*55+100:0));
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${b.x-pad} ${b.y-pad} ${w} ${h}"><rect x="${b.x-pad}" y="${b.y-pad}" width="${w}" height="${h}" fill="white"/>${ghDefs}${projectedDrawing(scene)}${hierarchyMarkup(scene)}${externalMarkup(scene)}</svg>`;
+  }
   function exportSVG() { download(ST.safeName(state.name) + '.svg', exportSVGText(), 'image/svg+xml'); }
   function exportPNG() {
     const text = exportSVGText();
@@ -323,6 +439,11 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
   }
   function infoAt(e) {
     const el = document.elementFromPoint(e.clientX, e.clientY);
+    const gh = el?.closest?.('[data-gh-path]');
+    if (gh && svg.contains(gh)) {
+      const path=JSON.parse(gh.dataset.ghPath);
+      return path.length===activityPath.length+1 ? {kind:'node',id:path.at(-1)} : {kind:'gh-nested',id:path.at(-1)};
+    }
     const t = el && el.closest ? el.closest('[data-kind]') : null;
     if (!t || !svg.contains(t)) return { kind: null };
     return { kind: t.dataset.kind, id: t.dataset.id, index: Number(t.dataset.index) };
@@ -368,12 +489,72 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     }, 30);
   }
 
+  function nestedGraphTransform(path) {
+    let scene=ghScene, transform={x:0,y:0,k:1};
+    for(const id of path.slice(activityPath.length,-1)) {
+      const entry=scene?.children.get(id);
+      if(!entry?.child)return null;
+      const t=entry.transform;
+      transform={x:transform.x+transform.k*t.x,y:transform.y+transform.k*t.y,k:transform.k*t.k};
+      scene=entry.child;
+    }
+    return {graph:scene.graph,transform};
+  }
+  const menu = $('#gh-menu');
+  function closeGHMenu() { menu.hidden=true; }
+  function setGHMode(path,mode) {
+    ghView.modes[JSON.stringify(path)]=mode;
+    persistView(); state.dirty=true; updateStatus(); render(); closeGHMenu();
+  }
+  async function openChild(path) {
+    const popup=window.open('about:blank','_blank','popup,width=1080,height=780');
+    if(!popup) {toast('請允許彈出視窗');return;}
+    try {
+      await save();
+      const url=new URL(window.location.href);
+      url.searchParams.set('gh-child',JSON.stringify({name:state.name,path}));
+      popup.location.href=url.href;
+    } catch(err) {popup.close();toast('無法開啟子活動：'+err.message);}
+  }
+  svg.addEventListener('contextmenu', e=>{
+    if(!isHierarchical())return;
+    const item=e.target.closest('[data-gh-path]');
+    let path=item?JSON.parse(item.dataset.ghPath):null;
+    if(!path) {
+      const hit=infoAt(e), n=hit.kind==='node'&&M.nodeById(state.doc,hit.id);
+      if(n&&GH.childId(rootDoc,n))path=[...activityPath,n.id];
+    }
+    if(!path)return;
+    e.preventDefault(); svg.focus({preventScroll:true});
+    const n=M.nodeById(GH.graphAt(rootDoc,path.slice(0,-1)),path.at(-1));
+    menu.innerHTML='<strong>'+esc(n.label)+'</strong>'+[
+      ['normal','Expand Subactivity'],['collapsed','Collapse Subactivity'],['faded','Fade contents'],['hidden','Hide contents'],['compact','Expand compactly'],['window','Open in new window']
+    ].map(([mode,label])=>`<button type="button" role="menuitem" data-gh-mode-command="${mode}">${label}</button>`).join('');
+    menu.hidden=false; menu.style.left=Math.min(e.clientX,window.innerWidth-240)+'px';menu.style.top=Math.min(e.clientY,window.innerHeight-255)+'px';
+    menu.onclick=event=>{const mode=event.target.dataset.ghModeCommand;if(!mode)return;closeGHMenu();if(mode==='window')openChild(path);else setGHMode(path,mode);};
+  });
+  $('#gh-depth').addEventListener('change',()=>{if(!isHierarchical())return;GH.setDepth(rootDoc,ghView,activityPath,Number($('#gh-depth').value));persistView();state.dirty=true;updateStatus();render();});
+  $('#gh-external').addEventListener('change',()=>{ghView.external=$('#gh-external').checked;persistView();render();});
   svg.addEventListener('pointerdown', e => {
+    closeGHMenu();
     if (e.button !== 0 && e.button !== 1) return;
     svg.focus({ preventScroll: true });
     const t = infoAt(e);
     const p = toDiagram(e);
     const doc = state.doc;
+    const childHit=e.target?.closest?.('[data-gh-node-path]');
+    const boundaryHit=e.target?.closest?.('[data-gh-path]');
+    const nestedPath=childHit?JSON.parse(childHit.dataset.ghNodePath):boundaryHit?JSON.parse(boundaryHit.dataset.ghPath):null;
+    if(state.mode==='select' && e.button===0 && !e.altKey && nestedPath && nestedPath.length>activityPath.length+1) {
+      const result=nestedGraphTransform(nestedPath);
+      const n=result&&M.nodeById(result.graph,nestedPath.at(-1));
+      if(n) {
+        select(null); nestedSelection=nestedPath;
+        state.drag={type:'gh-node',path:nestedPath,origX:n.x,origY:n.y,start:p,k:result.transform.k,before:snapshot(),moved:false};
+        svg.setPointerCapture(e.pointerId);render();return;
+      }
+    }
+    nestedSelection=null;
     // double click detection (the DOM is re-rendered between clicks)
     const nowT = performance.now();
     const ld = state.lastDown;
@@ -464,6 +645,14 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
       return;
     }
     switch (d.type) {
+      case 'gh-node': {
+        if(!d.moved&&Math.hypot(p.x-d.start.x,p.y-d.start.y)<3)return;
+        const graph=GH.graphAt(rootDoc,d.path.slice(0,-1));
+        if(!graph)return;
+        d.moved=true;
+        M.moveNode(graph,d.path.at(-1),d.origX+(p.x-d.start.x)/d.k,d.origY+(p.y-d.start.y)/d.k);
+        requestRender();break;
+      }
       case 'pan':
         state.view.x = d.vx + e.clientX - d.sx;
         state.view.y = d.vy + e.clientY - d.sy;
@@ -542,6 +731,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     const doc = state.doc;
     let laneChanged = false;
     switch (d.type) {
+      case 'gh-node': if(d.moved)commit(d.before);break;
       case 'node': {
         const movedNode = M.nodeById(doc, d.id);
         laneChanged = Boolean(movedNode && d.origLane !== undefined && movedNode.lane !== d.origLane);
@@ -598,6 +788,11 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); exportJSON(); return; }
     if (typing) return;
+    if (isHierarchical() && !mod && ['1','2','3'].includes(e.key)) {
+      e.preventDefault(); $('#gh-depth').value=e.key; $('#gh-depth').dispatchEvent(new Event('change')); return;
+    }
+    if (mod && ['+','=','-','_'].includes(e.key)) { e.preventDefault(); zoomBy(['+','='].includes(e.key)?1.18:1/1.18); return; }
+    if (e.key==='Escape') closeGHMenu();
     if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
     if (e.key === 'Escape') { setMode('select'); return; }
@@ -617,7 +812,12 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     const s = state.sel;
     if (!s) return;
     const doc = state.doc;
-    if (s.kind === 'node') mutate(() => M.deleteNode(doc, s.id));
+    if (s.kind === 'node') {
+      if (activityPath.length && [rootDoc,...Object.values(GH.library(rootDoc))].some(g=>g.edges.some(e=>['source','target'].some(side=>{const ep=e[side+'Endpoint'];return ep&&GH.library(rootDoc)[ep.activityId]===doc&&String(ep.nodeId)===s.id;})))) {
+        toast('此節點是父活動的邊界端點，請先調整父活動的連線。'); return;
+      }
+      mutate(() => M.deleteNode(doc, s.id));
+    }
     else if (s.kind === 'edge') mutate(() => M.deleteEdge(doc, s.id));
     else if (s.kind === 'note') mutate(() => M.deleteNote(doc, s.id));
     else if (s.kind === 'region') mutate(() => M.deleteRegion(doc, s.id));
@@ -826,6 +1026,9 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
       case 'reverse-edge': mutate(() => {
         const ed = doc.edges.find(x => x.id === s.id);
         const t = ed.from; ed.from = ed.to; ed.to = t;
+        const ep=ed.sourceEndpoint;
+        if(ed.targetEndpoint)ed.sourceEndpoint=ed.targetEndpoint;else delete ed.sourceEndpoint;
+        if(ep)ed.targetEndpoint=ep;else delete ed.targetEndpoint;
         const sp = ed.sourcePin; if (ed.targetPin) ed.sourcePin = ed.targetPin; else delete ed.sourcePin;
         if (sp) ed.targetPin = sp; else delete ed.targetPin;
         M.resetEdge(doc, ed);
@@ -871,16 +1074,27 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
   // --------------------------------------------------- file operations --
   function loadInput(data, name, quiet, loadOpts) {
     let res;
-    try { res = M.prepare(data, layoutOptions()); } catch (err) { toast('無法載入：' + err.message, 5000); return false; }
-    state.doc = res.doc;
+    try { res = GH.prepare(data, layoutOptions()); } catch (err) { toast('無法載入：' + err.message, 5000); return false; }
+    rootDoc = res.doc; activityPath = loadOpts?.path || [];
+    state.doc = GH.graphAt(rootDoc,activityPath);
+    if (!state.doc) {activityPath=[]; state.doc=rootDoc;}
     state.name = name || (res.doc.meta && res.doc.meta.name) || 'untitled';
+    savedBase=JSON.parse(JSON.stringify(rootDoc)); nestedSelection=null;
+    ghView=GH.newView(rootDoc.meta.hierarchyView);
+    if (activityPath.length) {
+      ghView=GH.newView();
+      try {ghView=GH.newView(JSON.parse(sessionStorage.getItem(childStorageKey())||'null'));}catch{}
+    }
+    hasFitted=!!ghView.viewport;
+    if(ghView.viewport) state.view={...ghView.viewport};
+    updateGHControls();
     state.undo = []; state.redo = []; state.sel = null; state.mode = 'select';
     state.dirty = loadOpts && loadOpts.clean ? false : res.mode !== 'restored';
     if (res.mode === 'auto') res.doc.meta.autoMetrics = AL.computeMetrics(res.doc);
     renderProps(); afterChange();
     clearTimeout(metricsTimer);
     renderMetrics();
-    fit();
+    if (hasFitted) render(); else fit();
     if (!quiet) {
       const msg = {
         restored: '已還原儲存的排版（未重新自動排版）',
@@ -898,13 +1112,25 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
   async function save() {
     const name = ST.safeName($('#doc-name').value || state.name);
     state.name = name;
-    state.doc.meta.name = name;
+    if (isHierarchical()) rootDoc.meta.name=name; else state.doc.meta.name=name;
     try {
-      const res = await ST.save(name, M.serialize(state.doc));
+      let data=isHierarchical()?prepareShared():M.serialize(state.doc);
+      if (isHierarchical()) {
+        let latest=null;
+        try {latest=await ST.load(name);}catch{}
+        if(latest?.meta?.hierarchy && savedBase?.meta?.name===name) data=GH.serialize(GH.mergeSaved(savedBase,GH.prepare(data,layoutOptions()).doc,GH.prepare(latest,layoutOptions()).doc,{childView:activityPath.length>0}));
+      }
+      const res = await ST.save(name, data);
+      if (isHierarchical()) {
+        const oldView=ghView; rootDoc=GH.prepare(data,layoutOptions()).doc;
+        state.doc=GH.graphAt(rootDoc,activityPath)||rootDoc; ghView=oldView;
+        savedBase=JSON.parse(JSON.stringify(rootDoc));
+        validateSelection(); renderProps(); render();
+      }
       state.dirty = false;
       updateStatus();
       toast(`已儲存「${res.name}」到 ${res.where.join(' 與 ')}`);
-    } catch (err) { toast(err.message, 5000); }
+    } catch (err) { toast(err.message, 5000); throw err; }
   }
 
   async function openDialog() {
@@ -1081,7 +1307,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
       case 'delete': deleteSelection(); break;
       case 'undo': undo(); break;
       case 'redo': redo(); break;
-      case 'save': save(); break;
+      case 'save': save().catch(()=>{}); break;
       case 'open': openDialog(); break;
       case 'import': $('#file-input').click(); break;
       case 'export-json': exportJSON(); break;
@@ -1096,9 +1322,12 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
   let lastSampleValue = 'order-fulfilment';
   sampleSel.innerHTML = '<option value="">—</option><optgroup label="圖資料（智慧初始排版）">' +
     SAMPLES.list.map(s => `<option value="${s.name}">${esc(s.title)}</option>`).join('') + '</optgroup>' +
+    '<optgroup label="GH Hierarchical Activity Diagrams">' + GHS.map(s=>`<option value="${esc(s.name)}">${esc(s.title)}</option>`).join('') + '</optgroup>' +
     '<optgroup label="程序代數範例（結構化排版）">' +
     PA_EXAMPLES.map(ex => `<option value="pa:${UML.examples().indexOf(ex)}">${esc(ex.name)}</option>`).join('') + '</optgroup>';
   function loadSample(value) {
+    const gh=GHS.find(s=>s.name===value);
+    if(gh)return loadInput(gh,value,false,{clean:true});
     if (value.startsWith('pa:')) {
       const ex = UML.examples()[+value.slice(3)];
       if (!ex) return false;
@@ -1122,7 +1351,14 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
   (async function start() {
     sampleSel.value = 'order-fulfilment';
     lastSampleValue = 'order-fulfilment';
-    loadInput(SAMPLES.get('order-fulfilment'), 'order-fulfilment', true, { clean: true });
+    try {
+      const query=new URLSearchParams(window.location.search).get('gh-child');
+      if(query) {
+        const child=JSON.parse(query), data=await ST.load(child.name);
+        if(!destroyed && loadInput(data,child.name,true,{clean:true,path:child.path})) {sampleSel.value='';return;}
+      }
+    } catch(err) {toast('子活動讀取失敗：'+err.message);}
+    if(!destroyed) loadInput(SAMPLES.get('order-fulfilment'), 'order-fulfilment', true, { clean: true });
   }());
 
   function importJsonText(text, filename) {
@@ -1139,6 +1375,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
   return {
     render,
     fit,
+    resume(){closeGHMenu();if(!hasFitted)fit();else render();},
     importJsonText,
     destroy() {
       destroyed = true;

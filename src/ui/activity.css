@@ -338,3 +338,12 @@
   padding: 16px;
   text-align: center;
 }
+
+/* GH hierarchy is scoped to the existing Activity workspace. */
+.activity-workspace #gh-controls[hidden], .activity-workspace #gh-external-option[hidden],
+.activity-workspace #gh-menu[hidden] { display: none; }
+.activity-workspace #gh-menu { position: fixed; z-index: 100; background: white; color: #172033; border: 1px solid #b7c5d7; border-radius: 7px; box-shadow: 0 6px 22px #0f172a26; padding: 5px; min-width: 210px; }
+.activity-workspace #gh-menu button { display: block; width: 100%; border: 0; background: white; padding: 8px 10px; text-align: left; cursor: pointer; }
+.activity-workspace #gh-menu button:hover, .activity-workspace #gh-menu button:focus-visible { background: #e6efff; }
+.activity-workspace #gh-menu strong { display: block; padding: 7px 10px; font-size: 12px; }
+.activity-workspace #gh-context { color: #24549b; font-size: 12px; }

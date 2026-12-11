@@ -20,7 +20,7 @@
    - 7 組內建範例（含 Auto-Ordering、UML 2.5.1 Full Showcase、Login & Retry、Six-Lifeline Editing Demo 及 3 組 `Pretty / ...` 範例）。
    - 完整 UML 2.5.1 渲染（對齊老師指定 J 組 `29f137e` 實心／開口箭頭與 `25×10` 五角形標籤幾何、8 種訊息箭頭、Actor / 立體型別生命線、Activation、12 種 Combined Fragment、可拖曳 `6 4` 虛線 Operand 分隔線與 Guard、`Ref`、`encloseChildren` 巢狀框自動包覆與寬標題／文字零重疊排版），支援 Pretty Sequence JSON 匯入、直接滑鼠滾輪縮放（含空白處拖曳平移）與 `Fit to View`。
 3. **Activity Diagram（Groups Q&T 最新版 `3813259`）**：
-   - 33 組內建範例（3 組圖資料＋30 組程序代數範例）與隨機圖產生器。
+   - 39 組內建範例（3 組圖資料＋30 組程序代數範例＋6 組 GH 階層範例）與隨機圖產生器。
    - 支援泳道感知 Sugiyama 智慧排版與 PrettyAD 結構化排版、17 種 UML 節點符號、Pin、可中斷／結構化區域、註解、程序代數對話框、Undo/Redo 與 JSON/SVG/PNG 匯出。
 
 ---
@@ -45,7 +45,7 @@ npm run dev
 # TypeScript 型別檢查
 npm run typecheck
 
-# 自動化單元與整合測試（22 測試檔 / 221 項測試）
+# 自動化單元與整合測試（23 測試檔 / 240 項測試）
 npm test
 
 # 正式環境打包（輸出至 dist/）與本機預覽
@@ -95,3 +95,8 @@ UML-Behavioral-Diagram-Stage2/
 ```
 
 詳細整合架構與尚未涵蓋之未來擴充項目請見 [INTEGRATION_REPORT.md](INTEGRATION_REPORT.md)。
+
+
+## Group G&H 階層式 Activity Diagram
+
+在 Activity 分頁內的原有範例下拉選單選擇 GH 1–6。對子活動按右鍵展開、收合、淡化、隱藏、緊湊顯示或另開視窗；1–3 切換深度，滾輪／Ctrl +/- 縮放。沿用原有 PrettyAD 渲染、Smart Open 和 JSON 儲存。完整架構、測試及操作說明見 [GH integration](docs/GH_INTEGRATION.md)。

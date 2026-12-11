@@ -55,8 +55,7 @@ export const ActivityWorkspace = forwardRef<DiagramWorkspaceHandle, ActivityWork
     useEffect(() => {
       if (isActive && ready && instanceRef.current) {
         const raf = requestAnimationFrame(() => {
-          instanceRef.current?.render();
-          instanceRef.current?.fit();
+          instanceRef.current?.resume();
         });
         return () => cancelAnimationFrame(raf);
       }
@@ -68,7 +67,7 @@ export const ActivityWorkspace = forwardRef<DiagramWorkspaceHandle, ActivityWork
         importJsonText(text: string, filename: string) {
           if (instanceRef.current) {
             instanceRef.current.importJsonText(text, filename);
-            requestAnimationFrame(() => instanceRef.current?.fit());
+            requestAnimationFrame(() => instanceRef.current?.resume());
           } else {
             pendingImportRef.current = { text, filename };
           }
@@ -180,6 +179,15 @@ export const ActivityWorkspace = forwardRef<DiagramWorkspaceHandle, ActivityWork
               Fit to View
             </button>
           </div>
+          <div className="toolbar-group" id="gh-controls" hidden>
+            <label className="act-check">Hierarchy
+              <select id="gh-depth" aria-label="Hierarchy depth">
+                <option value="1">Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option>
+              </select>
+            </label>
+            <label className="act-check" id="gh-external-option" hidden><input id="gh-external" type="checkbox" defaultChecked /> External flows</label>
+            <span id="gh-context" />
+          </div>
         </nav>
 
         <main className="act-main">
@@ -191,6 +199,7 @@ export const ActivityWorkspace = forwardRef<DiagramWorkspaceHandle, ActivityWork
               aria-label="Activity diagram canvas"
             />
             <div id="mode-hint" hidden />
+            <div id="gh-menu" role="menu" hidden />
             <div id="toast" role="status" aria-live="polite" />
             {loadError && <div className="act-load-error">活動圖引擎載入失敗：{loadError}</div>}
           </div>
@@ -217,6 +226,7 @@ export const ActivityWorkspace = forwardRef<DiagramWorkspaceHandle, ActivityWork
                 <li>拖曳<b>泳道標題</b>重排泳道順序，或拖曳右邊界調整寬度</li>
                 <li>點選<b>連線</b>拖曳方形把手調整正交折線；從節點下方圓點拖曳快速連線</li>
                 <li>右側面板可切換 17 種 UML 節點類型、Pin、Guard 與連線種類</li>
+                <li>GH 階層範例：右鍵子活動可切換顯示或另開視窗；1–3 切換層級。</li>
                 <li>支援 Ctrl+S 下載 JSON、Ctrl+Z / Ctrl+Y 復原重做、Delete 刪除</li>
               </ul>
             </section>
@@ -232,7 +242,7 @@ export const ActivityWorkspace = forwardRef<DiagramWorkspaceHandle, ActivityWork
                 : '正在載入 Activity Diagram 引擎…'}
           </span>
           <span className="mode-hint">
-            33 組範例與程序代數匯入 · 支援 Undo/Redo · 支援 JSON / SVG / PNG 匯出
+            39 組範例（含 GH 階層）與程序代數匯入 · 支援 Undo/Redo · 支援 JSON / SVG / PNG 匯出
           </span>
         </footer>
 

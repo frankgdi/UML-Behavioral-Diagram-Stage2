@@ -1,0 +1,286 @@
+{
+  "format": "activity-diagram-layout",
+  "version": 2,
+  "meta": {
+    "hierarchy": {
+      "rootId": "root",
+      "activities": {
+        "sub": {
+          "format": "activity-diagram-layout",
+          "version": 2,
+          "meta": {
+            "layoutState": "restored",
+            "savedAt": "2026-12-11T06:50:08.643Z"
+          },
+          "lanes": [
+            {
+              "id": "L",
+              "name": "Activity",
+              "x": 0,
+              "width": 520,
+              "height": 396,
+              "order": 0
+            }
+          ],
+          "nodes": [
+            {
+              "id": "check",
+              "label": "Valid?",
+              "x": 220,
+              "y": 70,
+              "type": "decision",
+              "lane": "L",
+              "width": 56,
+              "height": 56
+            },
+            {
+              "id": "yes",
+              "label": "Accept",
+              "x": 80,
+              "y": 180,
+              "type": "action",
+              "lane": "L",
+              "width": 126,
+              "height": 46
+            },
+            {
+              "id": "no",
+              "label": "Reject",
+              "x": 340,
+              "y": 180,
+              "type": "action",
+              "lane": "L",
+              "width": 126,
+              "height": 46
+            },
+            {
+              "id": "merge",
+              "label": "",
+              "x": 220,
+              "y": 300,
+              "type": "merge",
+              "lane": "L",
+              "width": 56,
+              "height": 56
+            }
+          ],
+          "edges": [
+            {
+              "id": "yes-flow",
+              "from": "check",
+              "to": "yes",
+              "flowKind": "control",
+              "label": "[yes]",
+              "kind": "control",
+              "waypoints": [
+                {
+                  "x": 248,
+                  "y": 140
+                },
+                {
+                  "x": 143,
+                  "y": 140
+                }
+              ],
+              "manual": false,
+              "sourcePort": {
+                "side": "bottom",
+                "ratio": 0.5
+              },
+              "targetPort": {
+                "side": "top",
+                "ratio": 0.5
+              }
+            },
+            {
+              "id": "no-flow",
+              "from": "check",
+              "to": "no",
+              "flowKind": "control",
+              "label": "[no]",
+              "kind": "control",
+              "waypoints": [
+                {
+                  "x": 248,
+                  "y": 140
+                },
+                {
+                  "x": 403,
+                  "y": 140
+                }
+              ],
+              "manual": false,
+              "sourcePort": {
+                "side": "bottom",
+                "ratio": 0.5
+              },
+              "targetPort": {
+                "side": "top",
+                "ratio": 0.5
+              }
+            },
+            {
+              "id": "y-merge",
+              "from": "yes",
+              "to": "merge",
+              "flowKind": "control",
+              "kind": "control",
+              "waypoints": [
+                {
+                  "x": 143,
+                  "y": 286
+                },
+                {
+                  "x": 248,
+                  "y": 286
+                }
+              ],
+              "manual": false,
+              "sourcePort": {
+                "side": "bottom",
+                "ratio": 0.5
+              },
+              "targetPort": {
+                "side": "top",
+                "ratio": 0.5
+              }
+            },
+            {
+              "id": "n-merge",
+              "from": "no",
+              "to": "merge",
+              "flowKind": "control",
+              "kind": "control",
+              "waypoints": [
+                {
+                  "x": 403,
+                  "y": 263
+                },
+                {
+                  "x": 248,
+                  "y": 263
+                }
+              ],
+              "manual": false,
+              "sourcePort": {
+                "side": "bottom",
+                "ratio": 0.5
+              },
+              "targetPort": {
+                "side": "top",
+                "ratio": 0.5
+              }
+            }
+          ],
+          "regions": [],
+          "notes": []
+        }
+      }
+    },
+    "name": "gh-decision",
+    "title": "GH 3 · Decision / Merge",
+    "layoutState": "restored"
+  },
+  "lanes": [
+    {
+      "id": "L",
+      "name": "Activity",
+      "x": 0,
+      "width": 1440,
+      "height": 436,
+      "order": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "receive",
+      "label": "Receive",
+      "x": 40,
+      "y": 350,
+      "type": "action",
+      "lane": "L",
+      "width": 126,
+      "height": 46
+    },
+    {
+      "id": "sub",
+      "label": "Process",
+      "x": 640,
+      "y": 350,
+      "type": "action",
+      "lane": "L",
+      "width": 126,
+      "height": 46,
+      "subactivityId": "sub",
+      "expandedGeometry": {
+        "width": 640,
+        "height": 560
+      },
+      "semanticType": "StructuredActivityNode"
+    },
+    {
+      "id": "ship",
+      "label": "Ship",
+      "x": 1240,
+      "y": 350,
+      "type": "action",
+      "lane": "L",
+      "width": 126,
+      "height": 46
+    }
+  ],
+  "edges": [
+    {
+      "id": "in",
+      "from": "receive",
+      "to": "sub",
+      "flowKind": "control",
+      "targetEndpoint": {
+        "activityId": "sub",
+        "nodeId": "check",
+        "port": {
+          "side": "left",
+          "ratio": 0.5
+        }
+      },
+      "sourcePort": {
+        "side": "right",
+        "ratio": 0.5
+      },
+      "targetPort": {
+        "side": "left",
+        "ratio": 0.4
+      },
+      "kind": "control",
+      "waypoints": [],
+      "manual": false
+    },
+    {
+      "id": "out",
+      "from": "sub",
+      "to": "ship",
+      "flowKind": "control",
+      "sourceEndpoint": {
+        "activityId": "sub",
+        "nodeId": "merge",
+        "port": {
+          "side": "right",
+          "ratio": 0.5
+        }
+      },
+      "sourcePort": {
+        "side": "right",
+        "ratio": 0.6
+      },
+      "targetPort": {
+        "side": "left",
+        "ratio": 0.5
+      },
+      "kind": "control",
+      "waypoints": [],
+      "manual": false
+    }
+  ],
+  "regions": [],
+  "notes": []
+}

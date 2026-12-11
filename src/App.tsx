@@ -23,7 +23,7 @@ const KIND_LABELS: Record<DiagramKind, string> = {
 
 /** Unified Stage 2 behavioral-diagram application built on the State Machine base. */
 export function App() {
-  const [activeTab, setActiveTab] = useState<DiagramKind>('state-machine');
+  const [activeTab, setActiveTab] = useState<DiagramKind>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('gh-child') ? 'activity' : 'state-machine');
   const [globalNotice, setGlobalNotice] = useState<{ text: string; isError: boolean } | null>(null);
 
   const shellRef = useRef<HTMLDivElement>(null);
