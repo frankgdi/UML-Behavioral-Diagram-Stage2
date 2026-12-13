@@ -1,0 +1,87 @@
+{
+  "startedAt": "2026-12-13T00:33:07.362Z",
+  "mode": "full",
+  "stages": [
+    {
+      "name": "typecheck",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 4957,
+      "log": "typecheck.log"
+    },
+    {
+      "name": "vitest",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 3176,
+      "log": "vitest.log",
+      "counts": {
+        "files": 49,
+        "total": 633,
+        "passed": 633,
+        "failed": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "name": "production-build",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 3680,
+      "log": "production-build.log"
+    },
+    {
+      "name": "stage2-regression",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2899,
+      "log": "stage2-regression.log"
+    },
+    {
+      "name": "o3-modification",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2116,
+      "log": "o3-modification.log"
+    },
+    {
+      "name": "rs-conversion",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 1740,
+      "log": "rs-conversion.log"
+    },
+    {
+      "name": "gh-native-roundtrip",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 2302,
+      "log": "gh-native-roundtrip.log"
+    },
+    {
+      "name": "ip-activity-hierarchy",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "durationMs": 7831,
+      "log": "ip-activity-hierarchy.log"
+    }
+  ],
+  "finishedAt": "2026-12-13T00:33:36.097Z",
+  "success": true
+}

@@ -1,0 +1,82 @@
+# Task 8 — Consolidation of Testing and Verification Infrastructure (Groups G & H)
+
+## Scope and approach
+
+The task is to consolidate verification, not to replace any editor's algorithms. The reference baseline is the classroom Stage 2 repository at `fb863a23c889b526361fe18676b678b5d6852847` (retrieved 13 December 2026). Its **46 Vitest files / 529 cases** passed before changes. All are retained, including their assertions, along with the original browser and Python verification scripts. The new contract suites compare real native implementations using the same inputs and independent expected outcomes. Production editor code is unchanged.
+
+The separate earlier GH navigation implementation is not copied over the classroom's subsequent I&P hierarchy implementation: their persisted schemas differ. The earlier fork history is retained. This branch starts at the classroom baseline so other teams can merge only the verification work.
+
+## One verification entry point
+
+Requirements: Node.js 20+ and npm for core; Python 3 with Playwright plus Chromium for full browser tests. From the repository root:
+
+```bash
+npm ci
+npm run verify:core
+```
+
+For **all** verification including real browser interaction:
+
+```bash
+npx playwright-core install chromium
+python -m pip install playwright
+npm run verify
+```
+
+On Linux, if system libraries are missing, use `npx playwright-core install --with-deps chromium`. If a compatible Chrome/Chromium or Edge is installed, set `CHROME_PATH` to its executable instead of downloading Chromium. Example PowerShell: `$env:CHROME_PATH = "C:\Program Files\Google\Chrome\Application\chrome.exe"`. The same binary is then used by JavaScript and Python. Set `PYTHON` if Python is not on PATH (on Windows defaults to `python`, on Unix to `python3`). The previous `O3_BROWSER_CHANNEL` override remains available for JS browser scripts; for cross-language validation prefer `CHROME_PATH`.
+
+- `npm test`: previous Vitest entry point, now includes the GH suites.
+- `npm run test:contract`: only the new cross-editor contracts.
+- `npm run verify:core`: typecheck, every Vitest case, production build; browser suites explicitly marked **skipped**, not passed.
+- `npm run verify`: the core stages, all existing browser checks, new GH browser round trip, and I&P's Python Activity hierarchy check. A failed requested stage returns nonzero. A missing browser/Python dependency is a failure, not a silent skip.
+- `python scripts/run_checks.py`: existing groupctl worktree bootstrap, delegates to the same core runner.
+- Each run writes `verification-results/<UTC-run-id>/summary.json`, `summary.md`, Vitest JSON, stage logs, and browser screenshots where enabled. Output is .gitignored; attach it when handing off bugs. The full run is suitable as a CI command after installing test dependencies.
+
+## Tested features and comparative evidence
+
+| Area | Common cases / reference evidence | Native rules preserved |
+| --- | --- | --- |
+| Parsing (Task 1) | Three independent parsers x 10 valid + 4 malformed inputs; plus 4 specialized capability cases (46) | Shared named-equation parser, diagnostic spans and SMD region attributes; PrettyAD fork/join; PrettySD fragment/guard syntax. Common structure includes identifiers, order, branch and terminal symbols. |
+| Layout and routing (Task 2) | Same 4 directed topologies (linear, diamond, feedback, crossing) for all three engines; endpoint preservation, finite coordinates, SMD overlap and AD/SD native route/ordering checks | SMD graph layout, AD lane-aware layout, SD lifeline x / message time y. Compare semantic invariants, not pixel equality across different diagram types. |
+| Hierarchy (Task 3) | SMD nested collapse / expand / save, AD nested membership and validation, SD nested fragment containment; same disconnected SMD/AD membership proposal rejected (4 cases) | Submachine region ownership, subactivity membership, sequence fragment containment remain independent. |
+| Editing (Task 4) | Same 4 graphs x 3 native editors: move nodes/lifelines/messages; geometry changes, topology preserved, round trip retained (12 cases, with 12 layout cases above) | Existing UI suites additionally exercise drag, undo, hierarchy modification drafts, constraint rejections and view operations. |
+| File / persistence (Task 5) | JSON native round trips and Smart Open type; new browser suite tests all three actual tabs, isolated localStorage, reload, reopen, cross-tab Smart Open; includes nested AD | Preserve each editor's native file format, geometry and hierarchy, not just generic graph properties. |
+| Rendering (Task 6) | Existing stage2-regression verifies actual SVG export, SMD hierarchy visualization, zoom/fit, print/PDF path; O3 and IP verify boundary hit/highlight and nesting | Compare structural output and interaction; no claim of pixel-identical rendering or exhaustive visual accuracy. |
+| Conversion (Task 7) | All six source/target directions x strict order, termination, continuation, unsupported object flow, malformed source (30); native edit, save, reopen, reverse conversion and context preservation | Explicit stop vs continuation semantics retained; unsupported conversion fails rather than silently dropping object flows. |
+| Shared infrastructure | Existing BDD, file contract, unified workspace, keyboard, R&S conversion preview and fallback, rendering, serialization, validation tests | BDD is preserved but not a fourth behavioral conversion target. |
+
+### Comparison before replacement
+
+The three parser engines run identical 14 inputs against canonical expected AST structure, independent of one another. Three editors receive the same four directed graph fixtures and must independently preserve vertices, edges, geometry after user edits and round trips; the sequence adapter interprets vertices as lifelines and edges as messages, not state transitions. SMD and AD also receive the same illegal disconnected membership case. These are reusable conditions for a replacement implementation: add another adapter, run the same cases, and retain the specialized tests before replacing the old one.
+
+The evidence supports keeping the common parser's named equations and diagnostics, AD's fork/join, SD's native guarded fragments, and diagram-specific hierarchy validation. It does **not** establish a globally best layout algorithm; each editor's geometry has different meaning. Do not use the contract adapter as a substitute for consolidation of genuinely common production components.
+
+## Known limitations and findings
+
+1. **Task 1 capability gap:** PrettySD accepts `(opt[ready]: a . C)` and retains the guard. The current shared parser and PrettyAD reject it. Shared and PrettySD accept `assert[ready]`; AD rejects it. PrettyAD and the shared parser recognize fork/join, whereas PrettySD rejects AD syntax. Some differences are intentional specialization; the shared-parser opt gap must be addressed or explicitly reported before replacing PrettySD. Tests characterize the present result, not assert that the shared parser already has parity. When a fix lands, change the expectation to guard preservation.
+2. AD native reopening normalizes fractional node positions to rounded integer coordinates; the conversion contract respects that existing behavior. This first appeared as six overly strict numeric assertions. Integer edit round trips are checked exactly; subpixel layout preservation is not guaranteed. The conversion tests still check interaction IDs and metadata independently.
+3. The baseline production build emits a non-blocking Vite large chunk warning. No editor runtime failures were detected in the exercised cases.
+4. Not exhaustively verified: every UML/SysML construct and diagram semantic equivalence, all parser grammar combinations (e.g. nested guards and uncommon operator forms), arbitrary geometry/large graph performance, image/printing visual fidelity, browser storage quota/corruption, mobile/Safari/Firefox keyboard/interaction, race conditions under multi-user editing, third-party APIs and all conversion cases including unsupported object flow and hierarchy mapping. Browser evidence is Chromium headless, not cross-browser.
+5. The task compares current implementations; consolidation changes by other groups after the reference commit are not included in this run. No claim of complete system verification.
+
+## Coordination and handoff
+
+- Owners of Tasks 1–7 should run `npm run verify:core` before and after replacing their components; run `npm run verify` before merging. Retain native-specific capabilities, and add an adapter for alternative implementations before removing the old one.
+- Report a failure with the component, exact fixture/input, expected/actual output, run ID and summary/log. Parser owners should review the opt/guard finding; layout and persistence owners should agree on AD fractional coordinate normalization; conversion owners must keep explicit rejection tests until semantic support exists.
+- No other groups' source files were edited by this task. This document provides coordination contracts and handoff instructions; it does not claim that other groups have approved them.
+
+## Execution evidence (13 December 2026)
+
+Reference baseline: 529/529 Vitest cases (46 files).
+New automated contracts: 46 parser + 28 native editor + 30 conversion = **104**.
+Full verification results: **633/633 Vitest cases (49 files)**, zero failed or skipped; TypeScript check and production build passed.
+
+| Browser verification stage | Result |
+| --- | --- |
+| Existing Stage 2 editor regression | PASS — combined menu and print/PDF path; SMD, SD and AD persistence, interactions and SVG |
+| Existing O1/O3 modification | PASS — boundary hits, eligibility, geometry, accept/reject, nesting and reopen |
+| Existing R&S conversion preview | PASS — both popup fallback modes |
+| New GH native round trip | PASS — all three editor tabs, browser reload/storage isolation and Smart Open |
+| Existing I&P Activity hierarchy | PASS — 23/23 individual checks |
+
+All eight stages passed, including all five browser suites, on Linux, Node 24.24.0, Python 3.12.16, headless Chromium 158.0.8127.0. Actual generated summary data is in [GH_TASK8_RUN.json](GH_TASK8_RUN.json). Run the full command above to produce fresh evidence and screenshots in the local results directory.

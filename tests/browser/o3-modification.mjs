@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { createRequire } from 'node:module';
+import { launchVerificationBrowser } from './support.mjs';
 import { preview } from 'vite';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright-core');
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const address = server.httpServer.address();
 const demoFile = new URL('../../docs/o3/modification-demo.json', import.meta.url);
@@ -13,7 +11,7 @@ const demo = await readFile(demoFile);
 let browser;
 
 try {
-  browser = await chromium.launch({ channel: process.env.O3_BROWSER_CHANNEL || 'msedge', headless: true });
+  browser = await launchVerificationBrowser();
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   page.setDefaultTimeout(5000);
   await page.goto('http://127.0.0.1:' + address.port);

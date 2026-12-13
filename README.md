@@ -39,8 +39,8 @@
 ## 快速開始（本機啟動）
 
 ### 環境需求
-- **Node.js 18+**（附 `npm`）
-- **Python 3**（僅執行全量檢核腳本 `scripts/run_checks.py` 時需要）
+- **Node.js 20+**（附 `npm`）
+- **Python 3**（選用：全量瀏覽器測試或原有 `scripts/run_checks.py` 腳本）
 
 ### 安裝與啟動
 ```bash
@@ -63,9 +63,23 @@ npm test
 npm run build
 npm run preview
 
-# 一鍵執行全部檢核（typecheck + test + build）
+# GH Task 8 共同驗證框架：型別、所有 Vitest 測試及正式建置
+npm run verify:core
+
+# 完整驗證（需先安裝 Chromium 與 Python Playwright）
+npx playwright-core install chromium
+python -m pip install playwright
+npm run verify
+
+# 原有 groupctl 工作樹檢核（共用 core runner）
 py scripts/run_checks.py
 ```
+
+### GH Task 8 — Testing and Verification
+
+所有原有測試都保留；新增跨編輯器比較契約與實際瀏覽器存檔、重開、Smart Open 驗證。
+`npm run verify` 完整執行並產生 JSON / Markdown 結果、各階段 log 與截圖；`npm run verify:core` 明確標記未執行的瀏覽器測試。
+環境設定、測試矩陣、已知限制與協作交接請見 [GH Task 8 驗證報告](docs/GH_TASK8_VERIFICATION.md)。
 
 ---
 
@@ -76,7 +90,7 @@ py scripts/run_checks.py
 - 入口與 PA 同步狀態存在 `metadata.task2Hierarchy`。舊 F&O v1.0 存檔可由 **Open File (Smart)** 原樣開啟。改動後的 `pending` 狀態可透過 `regionValidation.exportForPa` 讀取，並取得父子、成員及跨界 Transition ID。
 - UML 正交泳道仍隸屬於原來的 Composite。若整體包覆會涉及直接連到 Composite 的 UML transition，驗證器會保守排除該區域或回報診斷。將 Composite 級 transition 映射為內部頂點，以及完整的 PA 轉譯，需由相關組別協議。
 
-原始功能與分工見 [F&O PR #8](https://github.com/yyyunx/hierarchical-state-machine-diagrams/pull/8)。原始測試與班級回歸測試在 `tests/`。執行 `npm ci` 和 `npm run build` 後，透過可由 Node 載入的 `playwright-core` 與 Microsoft Edge 執行 `node tests/browser/o3-modification.mjs` 及 `node tests/browser/stage2-regression.mjs`。若設定 `FO_BROWSER_EVIDENCE`，兩個腳本會把驗收畫面寫入指定目錄。
+原始功能與分工見 [F&O PR #8](https://github.com/yyyunx/hierarchical-state-machine-diagrams/pull/8)。原始測試與班級回歸測試在 `tests/`。執行 `npm ci` 和 `npm run build` 後，透過 `playwright-core` 與已安裝的 Chromium（或以 `CHROME_PATH` 指定 Chrome/Edge）執行 `node tests/browser/o3-modification.mjs` 及 `node tests/browser/stage2-regression.mjs`。若設定 `FO_BROWSER_EVIDENCE`，兩個腳本會把驗收畫面寫入指定目錄。
 
 ## Smart Open 支援檔案格式
 

@@ -1,16 +1,15 @@
 
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
+import { launchVerificationBrowser } from './support.mjs';
 import { resolve } from 'node:path';
 import { preview } from 'vite';
 
-const { chromium } = createRequire(import.meta.url)('playwright-core');
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const evidence = process.env.FO_BROWSER_EVIDENCE;
 let browser;
 try {
-  browser = await chromium.launch({ channel: process.env.O3_BROWSER_CHANNEL || 'msedge', headless: true });
+  browser = await launchVerificationBrowser();
   const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
   page.setDefaultTimeout(10_000);
   const errors = [];

@@ -20,3 +20,6 @@ Thumbs.db
 .venv*
 __pycache__/
 *.pyc
+
+# Generated verification logs, test reports and screenshots
+verification-results/

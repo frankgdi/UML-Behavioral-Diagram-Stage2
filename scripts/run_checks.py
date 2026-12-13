@@ -96,15 +96,9 @@ def main() -> int:
                 if rc != 0:
                     return rc
 
-        for step in (
-            [npm, "run", "typecheck"],
-            [npm, "test"],
-            [npm, "run", "build"],
-        ):
-            rc = _run_step(step, repo_root)
-            if rc != 0:
-                return rc
-        return 0
+        # The same core runner used by local verification. GUI checks remain
+        # explicit (npm run verify) so isolated worktrees need no browser.
+        return _run_step([npm, "run", "verify:core"], repo_root)
     finally:
         if created_link:
             _unlink_node_modules(local_nm)

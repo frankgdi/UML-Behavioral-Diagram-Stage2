@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
+import { launchVerificationBrowser } from './support.mjs';
 import { preview } from 'vite';
 
-const { chromium } = createRequire(import.meta.url)('playwright-core');
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 let browser;
 try {
-  browser = await chromium.launch({ channel: process.env.O3_BROWSER_CHANNEL || 'msedge', headless: true });
+  browser = await launchVerificationBrowser();
   for (const mode of ['opens-without-handle', 'blocked']) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
     try {
