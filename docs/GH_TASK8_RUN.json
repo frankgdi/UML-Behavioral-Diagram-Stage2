@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-13T00:33:07.362Z",
+  "startedAt": "2026-12-14T10:37:16.691Z",
   "mode": "full",
   "stages": [
     {
@@ -8,7 +8,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 4957,
+      "durationMs": 4735,
       "log": "typecheck.log"
     },
     {
@@ -17,7 +17,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 3176,
+      "durationMs": 3465,
       "log": "vitest.log",
       "counts": {
         "files": 49,
@@ -33,7 +33,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 3680,
+      "durationMs": 4253,
       "log": "production-build.log"
     },
     {
@@ -42,7 +42,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 2899,
+      "durationMs": 3195,
       "log": "stage2-regression.log"
     },
     {
@@ -51,7 +51,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 2116,
+      "durationMs": 2185,
       "log": "o3-modification.log"
     },
     {
@@ -60,7 +60,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 1740,
+      "durationMs": 1947,
       "log": "rs-conversion.log"
     },
     {
@@ -69,7 +69,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 2302,
+      "durationMs": 2365,
       "log": "gh-native-roundtrip.log"
     },
     {
@@ -78,10 +78,10 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 7831,
+      "durationMs": 7978,
       "log": "ip-activity-hierarchy.log"
     }
   ],
-  "finishedAt": "2026-12-13T00:33:36.097Z",
+  "finishedAt": "2026-12-14T10:37:46.857Z",
   "success": true
 }

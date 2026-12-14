@@ -7,7 +7,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { preview } from 'vite';
+import { withPreview } from '../tests/browser/support.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -83,25 +83,25 @@ if (core || build.status !== 'passed') {
   const why = core ? 'Explicit --core option; not browser-verified' : 'Blocked by failed production build';
   for (const name of [...jsBrowserSuites, pythonSuite]) skip(name, why);
 } else {
-  for (const name of jsBrowserSuites) {
-    await run(name, node, [resolve(root, 'tests/browser', name + '.mjs')], { FO_BROWSER_EVIDENCE: resolve(out, 'screenshots') });
-  }
-  // The Python suite has its own browser client but shares the same production
-  // build and, by default, the same installed Chromium binary.
-  let server;
+  const screenshots = resolve(out, 'screenshots');
   try {
-    server = await preview({ root, preview: { host: '127.0.0.1', port: 0 } });
-    const executablePath = process.env.CHROME_PATH ||
-      (process.env.O3_BROWSER_CHANNEL ? '' : chromium.executablePath());
-    await run(pythonSuite, process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), [
-      resolve(root, 'scripts/e2e_activity_hierarchy.py'),
-      'http://127.0.0.1:' + server.httpServer.address().port + '/',
-      resolve(out, 'screenshots'),
-    ], executablePath ? { CHROME_PATH: executablePath } : {});
+    await withPreview(async url => {
+      for (const name of jsBrowserSuites) {
+        await run(name, node, [resolve(root, 'tests/browser', name + '.mjs')], {
+          FO_BROWSER_EVIDENCE: screenshots, GH_VERIFICATION_URL: url,
+        });
+      }
+      const executablePath = process.env.CHROME_PATH ||
+        (process.env.O3_BROWSER_CHANNEL ? '' : chromium.executablePath());
+      await run(pythonSuite, process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), [
+        resolve(root, 'scripts/e2e_activity_hierarchy.py'), url, screenshots,
+      ], executablePath ? { CHROME_PATH: executablePath } : {});
+    });
   } catch (error) {
-    report.stages.push({ name: pythonSuite, status: 'failed', reason: String(error) });
-  } finally {
-    if (server) await new Promise(resolve => server.httpServer.close(resolve));
+    report.stages.push({ name: 'browser-infrastructure', status: 'failed', reason: String(error) });
+    for (const name of [...jsBrowserSuites, pythonSuite]) {
+      if (!report.stages.some(stage => stage.name === name)) skip(name, 'Browser infrastructure failed');
+    }
   }
 }
 report.finishedAt = new Date().toISOString();

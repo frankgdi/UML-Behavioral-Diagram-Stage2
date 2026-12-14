@@ -1,15 +1,10 @@
-
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { launchVerificationBrowser } from './support.mjs';
+import { browserSuite, editorActions } from './support.mjs';
 import { resolve } from 'node:path';
-import { preview } from 'vite';
 
-const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const evidence = process.env.FO_BROWSER_EVIDENCE;
-let browser;
-try {
-  browser = await launchVerificationBrowser();
+await browserSuite(async (browser, url) => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
   page.setDefaultTimeout(10_000);
   const errors = [];
@@ -28,24 +23,14 @@ try {
       }
     };
   });
-  await page.goto('http://127.0.0.1:' + server.httpServer.address().port);
+  await page.goto(url);
 
-  const workspace = page.locator('.workspace-slot:not([hidden])');
-  const button = (name) => workspace.getByRole('button', { name, exact: true });
+  const { workspace, button, smart, download, saveJson } = editorActions(page);
   const menu = (name) => workspace.getByRole('menuitem', { name, exact: true });
   const node = (id) => workspace.locator('[data-node-id="' + id + '"]');
   const region = (id) => workspace.locator('[data-region-id="' + id + '"]');
   const tab = (name) => page.getByRole('tab', { name: new RegExp('^' + name) });
-  const smart = (name, buffer) => page.locator('input[aria-label="Open File (Smart)"]').setInputFiles({
-    name, buffer, mimeType: 'application/json',
-  });
-  const download = async (action) => {
-    const [file] = await Promise.all([page.waitForEvent('download'), action()]);
-    const path = await file.path();
-    assert.ok(path);
-    return { name: file.suggestedFilename(), buffer: await readFile(path) };
-  };
-  const save = async () => JSON.parse((await download(() => button('Save JSON').click())).buffer);
+  const save = async () => (await saveJson()).json;
   const svg = async () => {
     const file = await download(() => button('Export SVG').click());
     assert.match(file.name, /\.svg$/);
@@ -183,7 +168,4 @@ try {
   await snapshot('activity-regression');
   console.log('PASS Activity: Ctrl+S, Smart Open round trip, layout, fit, add lane/undo, SVG.');
   assert.deepEqual(errors, []);
-} finally {
-  await browser?.close();
-  await new Promise((resolve) => server.httpServer.close(resolve));
-}
+});

@@ -1,20 +1,14 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { launchVerificationBrowser } from './support.mjs';
-import { preview } from 'vite';
+import { browserSuite, editorActions } from './support.mjs';
 
-const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
-const address = server.httpServer.address();
 const demoFile = new URL('../../docs/o3/modification-demo.json', import.meta.url);
 const demo = await readFile(demoFile);
-let browser;
-
-try {
-  browser = await launchVerificationBrowser();
+await browserSuite(async (browser, url) => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   page.setDefaultTimeout(5000);
-  await page.goto('http://127.0.0.1:' + address.port);
+  await page.goto(url);
 
   const node = (id) => page.locator('[data-node-id="' + id + '"]');
   const region = (id) => page.locator('[data-region-id="' + id + '"]');
@@ -81,11 +75,8 @@ try {
   await state('S4', 'removable');
   assert.equal(new Set([removableFill, fixedFill, unavailableFill, await fill('S5')]).size, 4);
   assert.deepEqual(await boundaryGeometry('linear'), originalGeometry);
-  const [manualDownload] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Save JSON', exact: true }).click(),
-  ]);
-  const manualSave = JSON.parse(await readFile(await manualDownload.path()));
+  const { saveJson, download } = editorActions(page);
+  const manualSave = (await saveJson()).json;
   assert.equal(manualSave.nodes.find(({ id }) => id === 'S5').regionId, 'linear');
   await state('S5', 'addable');
   await node('S5').locator('rect.surface').click();
@@ -109,8 +100,7 @@ try {
     delete window.o3OriginalCreateObjectURL;
   });
   await openMenu('linear');
-  const [download] = await Promise.all([page.waitForEvent('download'), item('Accept Update').click()]);
-  const exported = await readFile(await download.path());
+  const { buffer: exported } = await download(() => item('Accept Update').click());
   const saved = JSON.parse(exported);
   assert.equal(saved.metadata.task2Hierarchy.entryByRegionId.linear, 'S2');
   assert.equal(saved.nodes.find(({ id }) => id === 'S1').regionId, null);
@@ -174,8 +164,7 @@ try {
   await node('S5').locator('rect.surface').click();
   await state('S5', 'addable');
   await openMenu(innerId);
-  const [nestedDownload] = await Promise.all([page.waitForEvent('download'), item('Accept Update').click()]);
-  const nestedExport = await readFile(await nestedDownload.path());
+  const { buffer: nestedExport } = await download(() => item('Accept Update').click());
   const nestedSaved = JSON.parse(nestedExport);
   assert.equal(nestedSaved.regions.find(({ id }) => id === innerId).parentId, 'linear');
   assert.equal(nestedSaved.metadata.task2Hierarchy.entryByRegionId[innerId], 'S1');
@@ -214,7 +203,4 @@ try {
   await legend.waitFor({ state: 'hidden' });
 
   console.log('O1/O3 browser demo passed: boundary hit and highlighting, eligibility, geometry, Accept/Reject, save/reopen, nested regions, and a low-zoom hit.');
-} finally {
-  await browser?.close();
-  await new Promise((resolve) => server.httpServer.close(resolve));
-}
+});

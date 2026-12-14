@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import cyclesFeedback from '../../fixtures/cycles-feedback.json';
-import highCrossing from '../../fixtures/high-crossing.json';
-import linearBranch from '../../fixtures/linear-branch.json';
-import nestedRegions from '../../fixtures/nested-regions.json';
+import { benchmarkGraphs } from '../fixtures/benchmarks';
 import { backend } from '../../src/editor/backend';
 import { openPreset, presets } from '../../src/editor/presets';
 import { openExternalGraph, openSavedDocument } from '../../src/editor/session';
-import type { ExternalGraphInput } from '../../src/types/graph';
 
 describe('Full A + B + C End-to-End Integration', () => {
   it('auto-discovers the existing, Group C and conversion fixtures with the real backend', () => {
@@ -25,14 +21,7 @@ describe('Full A + B + C End-to-End Integration', () => {
   });
 
   it('auto-layouts all 4 benchmark fixtures with 0 node overlaps and crossing reduction on high-crossing', () => {
-    const cases: Array<[string, ExternalGraphInput]> = [
-      ['linear-branch.json', linearBranch as ExternalGraphInput],
-      ['cycles-feedback.json', cyclesFeedback as ExternalGraphInput],
-      ['high-crossing.json', highCrossing as ExternalGraphInput],
-      ['nested-regions.json', nestedRegions as ExternalGraphInput],
-    ];
-
-    for (const [name, raw] of cases) {
+    for (const [name, raw] of benchmarkGraphs()) {
       const opened = openExternalGraph(raw);
       expect(opened.doc.layoutApplied, name).toBe(true);
       expect(opened.comparison, name).not.toBeNull();

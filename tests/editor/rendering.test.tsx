@@ -2,38 +2,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { backend } from '../../src/editor/backend';
-import { DiagramCanvas, type CanvasHandlers } from '../../src/editor/DiagramCanvas';
-import type { Selection } from '../../src/editor/useDiagramInteraction';
-import type { LayoutComparison, LayoutMetrics, StateMachineDocument } from '../../src/types/graph';
+import type { LayoutComparison, LayoutMetrics } from '../../src/types/graph';
 import { MetricsPanel } from '../../src/ui/MetricsPanel';
 import { sampleDoc } from './sampleDoc';
-
-const noop = () => {};
-const handlers: CanvasHandlers = {
-  onBackgroundPointerDown: noop,
-  onBackgroundContextMenu: noop,
-  onRegionContextMenu: noop,
-  onNodePointerDown: noop,
-  onNodeContextMenu: noop,
-  onEdgePointerDown: noop,
-  onEdgeDoubleClick: noop,
-  onWaypointPointerDown: noop,
-  onWaypointContextMenu: noop,
-};
-
-const draw = (doc: StateMachineDocument, selection: Selection | null = null) =>
-  renderToStaticMarkup(
-    <DiagramCanvas
-      graph={backend.projectVisibleGraph(doc)}
-      viewport={{ x: 0, y: 0, scale: 1 }}
-      selection={selection}
-      mode="select"
-      pendingSource={null}
-      handlers={handlers}
-    />,
-  );
-
-const collapsedDoc = () => backend.toggleRegionCollapse(sampleDoc(), 'work', true);
+import { collapsedDoc, draw, expectBendHandles, expectCollapsedRegion } from './canvasFixture';
 
 describe('DiagramCanvas', () => {
   it('projects legacy regions as named rounded composites and draws states and arrows', () => {
@@ -49,16 +21,11 @@ describe('DiagramCanvas', () => {
   });
 
   it('draws a collapsed region as a circle and hides its contents', () => {
-    const html = draw(collapsedDoc());
-    expect(html).toContain('<circle');
-    expect(html).not.toContain('data-node-id="load"');
-    expect(html).not.toContain('stroke-dasharray');
+    expectCollapsedRegion(collapsedDoc());
   });
 
   it('offers bend handles for a selected edge, but not for a redirected one', () => {
-    const selection: Selection = { type: 'edge', id: 'leave', waypoint: null };
-    expect(draw(sampleDoc(), selection)).toContain('class="waypoint"');
-    expect(draw(collapsedDoc(), selection)).not.toContain('class="waypoint"');
+    expectBendHandles(sampleDoc(), collapsedDoc());
   });
 });
 

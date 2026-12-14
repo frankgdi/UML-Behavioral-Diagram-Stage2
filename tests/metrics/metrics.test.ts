@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import cyclesFeedback from '../../fixtures/cycles-feedback.json';
-import highCrossing from '../../fixtures/high-crossing.json';
-import linearBranch from '../../fixtures/linear-branch.json';
-import nestedRegions from '../../fixtures/nested-regions.json';
+import { benchmarkGraphs } from '../fixtures/benchmarks';
 import { compareLayouts, evaluateLayout } from '../../src/metrics';
 import { importExternalGraph } from '../../src/model';
-import type { ExternalGraphInput, StateMachineDocument } from '../../src/types/graph';
+import type { StateMachineDocument } from '../../src/types/graph';
 
 function makeTwoByTwoDoc(crossed: boolean): StateMachineDocument {
   return {
@@ -399,14 +396,7 @@ describe('Objective Layout Metrics Evaluator', () => {
 });
 
 describe('Benchmark & Demo Fixtures Validation', () => {
-  const fixtures: Array<[string, ExternalGraphInput]> = [
-    ['linear-branch.json', linearBranch as ExternalGraphInput],
-    ['cycles-feedback.json', cyclesFeedback as ExternalGraphInput],
-    ['high-crossing.json', highCrossing as ExternalGraphInput],
-    ['nested-regions.json', nestedRegions as ExternalGraphInput],
-  ];
-
-  for (const [file, data] of fixtures) {
+  for (const [file, data] of benchmarkGraphs()) {
     it(`loads fixtures/${file} cleanly via importExternalGraph`, () => {
       const doc = importExternalGraph(data);
       expect(doc.nodes.length).toBeGreaterThan(0);

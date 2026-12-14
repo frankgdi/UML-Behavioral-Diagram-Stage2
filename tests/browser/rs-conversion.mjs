@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
-import { launchVerificationBrowser } from './support.mjs';
-import { preview } from 'vite';
+import { browserSuite } from './support.mjs';
 
-const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
-let browser;
-try {
-  browser = await launchVerificationBrowser();
+await browserSuite(async (browser, url) => {
   for (const mode of ['opens-without-handle', 'blocked']) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
     try {
@@ -17,7 +13,7 @@ try {
         };
       }, mode);
       const context = page.context();
-      await page.goto('http://127.0.0.1:' + server.httpServer.address().port);
+      await page.goto(url);
       await page.getByRole('tab', { name: /Block Definition Diagram/ }).click();
       assert.equal(await page.getByLabel('Convert To').count(), 0);
       await page.getByRole('tab', { name: /State Machine Diagram/ }).click();
@@ -41,7 +37,4 @@ try {
       await page.context().close();
     }
   }
-} finally {
-  try { await browser?.close(); }
-  finally { await new Promise((resolve) => server.httpServer.close(resolve)); }
-}
+});

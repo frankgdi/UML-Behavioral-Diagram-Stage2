@@ -6,6 +6,13 @@ The task is to consolidate verification, not to replace any editor's algorithms.
 
 The separate earlier GH navigation implementation is not copied over the classroom's subsequent I&P hierarchy implementation: their persisted schemas differ. The earlier fork history is retained. This branch starts at the classroom baseline so other teams can merge only the verification work.
 
+## Redundancy review — 14 December
+
+- All browser stages now use one production preview per full run. Each JS suite still launches an isolated browser so state cannot leak between suites. Direct execution still starts and closes its own preview. The common browser helper owns download listeners, native JSON export, Smart Open and browser-entry selection.
+- The editor rendering suites now share the real canvas setup, handlers and assertions. Previously repeated collapse and bend-handle checks now exercise two different paths: an in-memory edit and the same diagram after export and reopen. Both must hide redirected handles and inaccessible hit targets.
+- The metrics and integration suites read one benchmark registry, with fresh copies per consumer. They independently check import correctness and optimized layout quality; these are not duplicate assertions.
+- Native editor rules and parser expectations stay separate where behavior differs. No production algorithm was replaced by a test helper.
+
 ## One verification entry point
 
 Requirements: Node.js 20+ and npm for core; Python 3 with Playwright plus Chromium for full browser tests. From the repository root:
@@ -65,7 +72,7 @@ The evidence supports keeping the common parser's named equations and diagnostic
 - Report a failure with the component, exact fixture/input, expected/actual output, run ID and summary/log. Parser owners should review the opt/guard finding; layout and persistence owners should agree on AD fractional coordinate normalization; conversion owners must keep explicit rejection tests until semantic support exists.
 - No other groups' source files were edited by this task. This document provides coordination contracts and handoff instructions; it does not claim that other groups have approved them.
 
-## Execution evidence (13 December 2026)
+## Execution evidence (14 December 2026, after refactoring)
 
 Reference baseline: 529/529 Vitest cases (46 files).
 New automated contracts: 46 parser + 28 native editor + 30 conversion = **104**.
