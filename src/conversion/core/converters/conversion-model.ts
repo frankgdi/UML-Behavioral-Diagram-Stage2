@@ -1,3 +1,4 @@
+import type { FragmentPayload } from "../shared/fragment";
 import type {
   AugmentedInteractionMetadata,
   Diagnostic,
@@ -26,15 +27,7 @@ export type ExtensionPayload =
       expression: ProcessNode;
     }
   | { construct: "pseudostate"; pseudostateType: string; branches: ProcessNode[] }
-  | {
-      construct: "combined_fragment";
-      operator: string;
-      guard?: string;
-      interactions?: string[];
-      bounds?: string;
-      traceClassification?: "negative" | "asserted";
-      expression: ProcessNode;
-    }
+  | FragmentPayload<ProcessNode>
   | {
       construct: "interrupt_region";
       handlers: Array<{ trigger: string; expression: ProcessNode }>;

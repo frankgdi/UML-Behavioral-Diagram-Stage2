@@ -8,10 +8,36 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const suites = [
+  'tests/verification/fragment-parity.test.js',
   'tests/verification/conversion-contract.test.js',
   'tests/verification/native-contract.test.js',
 ];
 const faults = [
+  ...['guard', 'bounds', 'interactions', 'traceClassification'].map(field => ({
+    label: 'Fragment adapter drops ' + field,
+    file: 'src/conversion/core/shared/fragment.ts',
+    before: 'node.' + field + ' !== undefined',
+    after: 'false',
+    witness: /preserves the same header/,
+  })),
+  {
+    label: 'Converted interaction filter aliases the AST',
+    file: 'src/conversion/core/shared/fragment.ts',
+    before: '[...node.interactions]',
+    after: 'node.interactions',
+    witness: /isolates each converted interaction filter/,
+  },
+  ...[
+    ['rounds large bounds', 'Number(min) <= Number(max)'],
+    ['rejects equal bounds', 'BigInt(min) < BigInt(max)'],
+    ['accepts reversed bounds', 'true'],
+  ].map(([label, after]) => ({
+    label: 'Loop comparator ' + label,
+    file: 'src/shared/loopBounds.js',
+    before: 'BigInt(min) <= BigInt(max)',
+    after,
+    witness: /orders adjacent integers exactly/,
+  })),
   {
     label: 'Smart Open misroutes Activity JSON',
     file: 'src/shared/diagramContract.ts',
@@ -56,6 +82,9 @@ function run(id) {
   if (
     report.testResults.length !== suites.length ||
     !cases.length ||
+    report.numTotalTests !== cases.length ||
+    report.numPassedTests !== cases.length - failures.length ||
+    report.testResults.some(suite => !suite.assertionResults.length) ||
     cases.some((test) => !['passed', 'failed'].includes(test.status)) ||
     report.numFailedTests !== failures.length ||
     !!failures.length !== !!result.status ||

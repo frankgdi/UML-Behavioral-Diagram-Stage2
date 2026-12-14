@@ -1,3 +1,4 @@
+import { fragmentPayload } from "../shared/fragment";
 import type { ExpressionNode, ProgramNode } from "../language/ast";
 import type { Diagnostic } from "../shared/types";
 import {
@@ -414,17 +415,7 @@ export function analyzeProgram(program: ProgramNode): SemanticProgram {
           kind: "extension",
           construct: "combined_fragment",
           sourceForm: "SD",
-          payload: {
-            construct: "combined_fragment",
-            operator: node.operator,
-            ...(node.guard !== undefined ? { guard: node.guard } : {}),
-            ...(node.interactions !== undefined ? { interactions: node.interactions } : {}),
-            ...(node.bounds !== undefined ? { bounds: node.bounds } : {}),
-            ...(node.traceClassification !== undefined
-              ? { traceClassification: node.traceClassification }
-              : {}),
-            expression: convertExpression(node.expression, equationName, continuationResolution),
-          },
+          payload: fragmentPayload(node, convertExpression(node.expression, equationName, continuationResolution)),
           span: node.span,
         };
       case "InterruptRegion":

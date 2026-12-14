@@ -1,3 +1,4 @@
+import { fragmentPayload } from "../shared/fragment";
 import type {
   ExpressionNode,
   ProgramNode,
@@ -81,17 +82,7 @@ function toProcessNode(node: ExpressionNode): ProcessNode {
         kind: "extension",
         construct: "combined_fragment",
         sourceForm: "SD",
-        payload: {
-          construct: "combined_fragment",
-          operator: node.operator,
-          ...(node.guard !== undefined ? { guard: node.guard } : {}),
-          ...(node.interactions !== undefined ? { interactions: node.interactions } : {}),
-          ...(node.bounds !== undefined ? { bounds: node.bounds } : {}),
-          ...(node.traceClassification !== undefined
-            ? { traceClassification: node.traceClassification }
-            : {}),
-          expression: toProcessNode(node.expression),
-        },
+        payload: fragmentPayload(node, toProcessNode(node.expression)),
       };
     case "InterruptRegion":
       return {

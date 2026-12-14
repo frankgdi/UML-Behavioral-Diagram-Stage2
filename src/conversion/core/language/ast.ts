@@ -1,3 +1,4 @@
+import type { FragmentHeader } from "../shared/fragment";
 import type {
   AugmentedInteractionMetadata,
   SourceSpan,
@@ -116,13 +117,9 @@ export type CombinedFragmentOperator =
   | "consider"
   | "loop";
 
-export interface CombinedFragmentNode extends AstNodeBase {
+export interface CombinedFragmentNode extends AstNodeBase, FragmentHeader {
   kind: "CombinedFragment";
   operator: CombinedFragmentOperator;
-  guard?: string;
-  interactions?: string[];
-  bounds?: string;
-  traceClassification?: "negative" | "asserted";
   expression: ExpressionNode;
 }
 

@@ -1,3 +1,4 @@
+import type { FragmentPayload } from "../shared/fragment";
 import type {
   AugmentedInteractionMetadata,
   Diagnostic,
@@ -32,15 +33,7 @@ export type SemanticExtensionPayload =
       pseudostateType: string;
       branches: SemanticExpr[];
     }
-  | {
-      construct: "combined_fragment";
-      operator: string;
-      guard?: string;
-      interactions?: string[];
-      bounds?: string;
-      traceClassification?: "negative" | "asserted";
-      expression: SemanticExpr;
-    }
+  | FragmentPayload<SemanticExpr>
   | {
       construct: "interrupt_region";
       handlers: Array<{ trigger: string; expression: SemanticExpr }>;

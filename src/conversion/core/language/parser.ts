@@ -1,3 +1,4 @@
+import { orderedLoopBounds } from "../../../shared/loopBounds.js";
 import type { Diagnostic, SourceSpan } from "../shared/types";
 import type {
   AlternativeNode,
@@ -889,8 +890,7 @@ class Parser {
       const first = bound();
       const pair = this.match(TOKEN_TYPES.comma);
       const last = pair ? bound() : first;
-      if (first === null || last === null || (pair && (first === "*" ||
-          (last !== "*" && BigInt(first) > BigInt(last)))) || !this.match(TOKEN_TYPES.rightParen)) {
+      if (first === null || last === null || (pair && !orderedLoopBounds(first, last)) || !this.match(TOKEN_TYPES.rightParen)) {
         this.report("PARSE_INVALID_LOOP_BOUNDS", "Expected loop(max) or loop(min,max) with ordered bounds.", this.peek());
         return null;
       }

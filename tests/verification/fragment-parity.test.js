@@ -77,3 +77,36 @@ describe('Sequence fragment parity', () => {
     expect(parseProgram('loop = (opt . critical . C)').diagnostics).toEqual([]);
   });
 });
+
+describe('loop boundary properties', () => {
+  for (const bits of [0, 1, 31, 53, 64, 128, 1024]) {
+    it('orders adjacent integers exactly around 2^' + bits, () => {
+      const pivot = 1n << BigInt(bits);
+      for (const low of [pivot - 1n, pivot, pivot + 1n]) {
+        for (const high of [pivot - 1n, pivot, pivot + 1n]) {
+          const bounds = low + ',' + high;
+          const expression = '(loop(' + bounds + ')[ready]: a . C)';
+          const shared = parseProgram('System = ' + expression);
+          if (low > high) {
+            expect(() => parse(expression)).toThrow(/Invalid loop bounds/);
+            expect(shared.diagnostics.map(d => d.code)).toContain('PARSE_INVALID_LOOP_BOUNDS');
+          } else {
+            expect(shared.diagnostics).toEqual([]);
+            expect(parse(expression).bounds).toBe(bounds);
+            expect(shared.ast.equations[0].expression.bounds).toBe(bounds);
+          }
+        }
+      }
+    });
+  }
+});
+
+it('isolates each converted interaction filter from the source and sibling adapter', () => {
+  const { ast } = parseProgram('System = (consider[a,b]: a . C)');
+  const semantic = provideConversionDocument(ast).equations[0].expression.payload;
+  const syntax = conversionDocumentFromSyntaxAst(ast).equations[0].expression.payload;
+  semantic.interactions.push('extra');
+  expect(syntax.interactions).toEqual(['a', 'b']);
+  syntax.interactions.reverse();
+  expect(ast.equations[0].expression.interactions).toEqual(['a', 'b']);
+});

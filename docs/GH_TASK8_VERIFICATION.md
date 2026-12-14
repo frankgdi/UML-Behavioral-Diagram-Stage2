@@ -11,6 +11,8 @@ The separate earlier GH navigation implementation is not copied over the classro
 - All browser stages now use one production preview per full run. Each JS suite still launches an isolated browser so state cannot leak between suites. Direct execution still starts and closes its own preview. The common browser helper owns download listeners, native JSON export, Smart Open and browser-entry selection.
 - The editor rendering suites now share the real canvas setup, handlers and assertions. Previously repeated collapse and bend-handle checks now exercise two different paths: an in-memory edit and the same diagram after export and reopen. Both must hide redirected handles and inaccessible hit targets.
 - The metrics and integration suites read one benchmark registry, with fresh copies per consumer. They independently check import correctness and optimized layout quality; these are not duplicate assertions.
+- The syntax and semantic adapters now share one typed fragment payload builder. The builder copies filter arrays so changes in one conversion cannot alter its sibling or the input AST.
+- PrettySD and the shared parser use one exact loop comparator. Previously PrettySD rounded 9007199254740993 down to 9007199254740992 and accepted reversed bounds. Seven generated cases check 63 ordered pairs around powers of two against an independent integer oracle. Four cases failed before the fix. These checks are included in the 42 below, not counted again.
 - Native editor rules and parser expectations stay separate where behavior differs. No production algorithm was replaced by a test helper.
 
 ## One verification entry point
@@ -42,7 +44,7 @@ On Linux, if system libraries are missing, use `npx playwright-core install --wi
 
 - `npm test`: previous Vitest entry point, now includes the GH suites.
 - `npm run test:contract`: the cross-editor and verification-policy contracts.
-- `npm run test:mutation`: run three targeted mutations in an isolated copy.
+- `npm run test:mutation`: run eleven targeted mutations in an isolated copy.
 - `npm run test:coverage`: run the Vitest suite with V8 coverage; no browser required.
 - `npm run verify:core`: typecheck, every Vitest case, production build; mutation and browser suites explicitly marked **skipped**, not passed.
 - `npm run verify`: the core stages with V8 coverage, targeted mutation testing, all existing browser checks, new GH browser round trip, and I&P's Python Activity hierarchy check. A failed requested stage returns nonzero. A missing browser/Python dependency is a failure, not a silent skip.
@@ -55,13 +57,13 @@ On Linux, if system libraries are missing, use `npx playwright-core install --wi
 - **Persistence:** before both browser restore and Smart Open, each editor must display a demonstrably different document. The test compares native JSON and rendered SVG bounding boxes/transforms after reopening. It checks SD references, definitions and navigation as well as AD nested frames. Activity rollback requires the original node, all frames and a protection notice together.
 - **Graph invariants:** 16 deterministic combinations of shortcuts, feedback and duplicate endpoint pairs are exercised across all three editors, twice per graph. Failures report the reproducible mask. The checks verify the intended move, coordinates, node identity and edge multiplicity.
 - **Conversion:** verify actual execution links rather than relying solely on serialized order. Check sequence sender, receiver, time ordering, labels and a named child after an edit and reopen.
-- **Fault injection:** a clean baseline of 62 cases precedes three isolated mutations. Each must fail an expected assertion with unchanged test discovery. A crash, timeout, collection error or changed target is not a detection. This is a focused smoke test, not a full mutation score.
+- **Fault injection:** a clean baseline of 104 cases precedes eleven isolated mutations. Each must fail an expected assertion with unchanged test discovery. A crash, timeout, collection error or changed target is not a detection. This is a focused smoke test, not a full mutation score.
 
 ## Tested features and comparative evidence
 
 | Area | Common cases / reference evidence | Native rules preserved |
 | --- | --- | --- |
-| Parsing (Task 1) | Three independent parsers x 10 valid + 4 malformed inputs; plus 4 specialized capability cases (46), plus 34 fragment and lexer checks | Shared named-equation parser, diagnostic spans and SMD region attributes; PrettyAD fork/join; PrettySD fragment/guard syntax. Common structure includes identifiers, order, branch and terminal symbols. |
+| Parsing (Task 1) | Three parser entry points x 10 valid + 4 malformed inputs; plus 4 specialized capability cases (46), plus 42 fragment and lexer checks | Shared named-equation parser, diagnostic spans and SMD region attributes; PrettyAD fork/join; PrettySD fragment/guard syntax. Common structure includes identifiers, order, branch and terminal symbols. |
 | Layout and routing (Task 2) | Same 4 directed topologies (linear, diamond, feedback, crossing) for all three engines; endpoint preservation, finite coordinates, SMD overlap and AD/SD native route/ordering checks | SMD graph layout, AD lane-aware layout, SD lifeline x / message time y. Compare semantic invariants, not pixel equality across different diagram types. |
 | Hierarchy (Task 3) | SMD nested collapse / expand / save, AD nested membership and validation, SD nested fragment containment; same disconnected SMD/AD membership proposal rejected (4 cases) | Submachine region ownership, subactivity membership, sequence fragment containment remain independent. |
 | Editing (Task 4) | Same 4 graphs x 3 native editors: move nodes/lifelines/messages; geometry changes, topology preserved, round trip retained (12 cases, with 12 layout cases above) | Existing UI suites additionally exercise drag, undo, hierarchy modification drafts, constraint rejections and view operations. |
@@ -93,8 +95,8 @@ The evidence supports keeping the common parser's named equations and diagnostic
 ## Execution evidence (14 December 2026, after refactoring)
 
 Reference baseline: 551/551 Vitest cases (48 files), run from a separate classroom checkout.
-New automated contracts: 46 parser + 34 fragment/lexer + 31 native editor + 31 conversion + 8 runner policy = **150**.
-Full verification results: **701/701 Vitest cases (53 files)**, zero failed or skipped; TypeScript check and production build passed.
+New automated contracts: 46 parser + 42 fragment/lexer + 31 native editor + 31 conversion + 8 runner policy = **158**.
+Full verification results: **709/709 Vitest cases (53 files)**, zero failed or skipped; TypeScript check and production build passed.
 
 | Browser verification stage | Result |
 | --- | --- |
@@ -105,6 +107,6 @@ Full verification results: **701/701 Vitest cases (53 files)**, zero failed or s
 | New GH native round trip | PASS — all three editor tabs, browser reload/storage isolation and Smart Open |
 | Existing I&P Activity hierarchy | PASS — 23/23 individual checks |
 
-All three injected defects were detected: Activity JSON routed to Sequence, a single unsupported object flow silently accepted, and Sequence fragment loss on export. No original files were mutated. Vitest V8 coverage was 72.75% of lines and 84.17% of branches in the reported files. This excludes browser execution and is not a measure of UML semantic completeness. UI checks compare selected geometry, not pixel-perfect images.
+Eleven injected defects were detected. Eight target loss of four header fields, shared filter references, and three incorrect loop comparisons. The original three cover Activity JSON routed to Sequence, a single unsupported object flow silently accepted, and Sequence fragment loss on export. No original files were mutated. Vitest V8 coverage was 72.64% of lines and 84.15% of branches in the reported files. This excludes browser execution and is not a measure of UML semantic completeness. UI checks compare selected geometry, not pixel-perfect images.
 
 In the local Chromium run, all ten stages passed, including all six browser suites, on Linux, Node 24.24.0, Python 3.12.16, headless Chromium 158.0.8127.0. Actual generated summary data is in [GH_TASK8_RUN.json](GH_TASK8_RUN.json). Run the full command above to produce fresh evidence and screenshots in the local results directory.
