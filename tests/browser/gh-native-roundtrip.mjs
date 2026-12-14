@@ -55,7 +55,7 @@ await browserSuite(async (browser, url) => {
   }
   // Force a different visible document before each restore. Merely switching
   // tabs or closing the saved-entry dialog must never satisfy the contract.
-  async function replaceDocument(editor, expected) {
+  async function replaceDocument(editor, originalGeometry) {
     if (editor.name === 'Activity Diagram') {
       await workspace.locator('#sample-select').selectOption('small');
       await workspace.locator('.hierarchy-frame').first().waitFor({ state: 'detached' });
@@ -67,12 +67,12 @@ await browserSuite(async (browser, url) => {
       await workspace.getByRole('button', { name: 'Load Preset' }).click();
       await workspace.getByText('Dispatch order', { exact: true }).first().waitFor();
     }
-    const current = (await saveJson()).json;
-    assert.notDeepEqual(
-      snapshot(editor, current),
-      snapshot(editor, expected),
-      editor.name + ': distinct precondition',
+    // Inspect the visible state directly. A second JSON export here would
+    // test the exporter rather than the precondition and burst downloads.
+    const currentIds = await workspace.locator(editor.shapes).evaluateAll(elements =>
+      elements.map(element => element.dataset.nodeId || element.dataset.id),
     );
+    assert.notDeepEqual(currentIds, originalGeometry.map(box => box[0]), editor.name + ': distinct precondition');
   }
   await page.goto(url);
   const original = [];
@@ -106,7 +106,7 @@ await browserSuite(async (browser, url) => {
   for (let i = 0; i < editors.length; i++) {
     const editor = editors[i];
     await tab(editor).click();
-    await replaceDocument(editor, original[i].json);
+    await replaceDocument(editor, original[i].geometry);
     await reopenOnlyEntry(editor.name + ': persistence is isolated after reload');
     const restored = await saveJson();
     assert.deepEqual(
@@ -117,7 +117,7 @@ await browserSuite(async (browser, url) => {
     assert.deepEqual(await renderedGeometry(editor), original[i].geometry, editor.name + ': restored SVG');
     // Open the same file from a different active workspace. Smart Open selects
     // the correct tab and must not reinterpret the saved native coordinates.
-    await replaceDocument(editor, original[i].json);
+    await replaceDocument(editor, original[i].geometry);
     await tab(editors[(i + 1) % editors.length]).click();
     await smartOpen(original[i].name, original[i].buffer);
     await page.getByRole('tab', { name: new RegExp('^' + editor.name), selected: true }).waitFor();
