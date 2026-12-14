@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import { resolve, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
+import { chromium, firefox, webkit } from 'playwright-core';
 import { browserSuites, verifyResults } from './verification-policy.mjs';
 import { withPreview } from '../tests/browser/support.mjs';
 
@@ -17,10 +17,13 @@ if (args.some((arg) => arg !== '--core')) {
   process.exit(2);
 }
 const core = args.includes('--core');
+const engine = process.env.GH_BROWSER || 'chromium';
+const engines = { chromium, firefox, webkit };
+if (!Object.hasOwn(engines, engine)) throw Error('Unknown GH_BROWSER: ' + engine);
 const startedAt = new Date().toISOString();
 const out = resolve(root, 'verification-results', startedAt.replace(/[:.]/g, '-'));
 await mkdir(out, { recursive: true });
-const report = { startedAt, mode: core ? 'core (browser tests explicitly excluded)' : 'full', stages: [] };
+const report = { startedAt, engine, mode: core ? 'core (browser tests explicitly excluded)' : 'full', stages: [] };
 const nm = (name) => resolve(root, 'node_modules', name);
 const node = process.execPath;
 
@@ -132,12 +135,14 @@ if (core || build.status !== 'passed') {
         });
       }
       const executablePath =
-        process.env.CHROME_PATH || (process.env.O3_BROWSER_CHANNEL ? '' : chromium.executablePath());
+        engine === 'chromium'
+          ? process.env.CHROME_PATH || (process.env.O3_BROWSER_CHANNEL ? '' : chromium.executablePath())
+          : engines[engine].executablePath();
       await run(
         pythonSuite,
         process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),
         [resolve(root, 'scripts/e2e_activity_hierarchy.py'), url, screenshots],
-        executablePath ? { CHROME_PATH: executablePath } : {},
+        executablePath ? { GH_BROWSER_PATH: executablePath } : {},
       );
     });
   } catch (error) {
@@ -177,6 +182,7 @@ await writeFile(
     '# Stage 2 verification',
     '',
     '- Mode: ' + report.mode,
+    '- Engine: ' + engine,
     '- Started: ' + startedAt,
     '- Result: **' +
       (report.success ? (core ? 'CORE PASSED (browser unverified)' : 'PASSED') : 'FAILED') +

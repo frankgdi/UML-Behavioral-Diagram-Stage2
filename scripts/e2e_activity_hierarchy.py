@@ -17,7 +17,10 @@ def check(name, cond, detail=''):
     print(('PASS ' if cond else 'FAIL ') + name + (f' — {detail}' if detail and not cond else ''))
 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path=os.environ.get('CHROME_PATH') or None)
+    engine = os.environ.get('GH_BROWSER', 'chromium')
+    browser_type = {'chromium': p.chromium, 'firefox': p.firefox, 'webkit': p.webkit}[engine]
+    executable = os.environ.get('GH_BROWSER_PATH') or (os.environ.get('CHROME_PATH') if engine == 'chromium' else None)
+    b = browser_type.launch(executable_path=executable or None)
     pg = b.new_page(viewport={'width': 1500, 'height': 950}, accept_downloads=True)
     pg.on('console', lambda m: m.type == 'error' and 'favicon.ico' not in (m.location or {}).get('url', '') and errors.append(m.text))
     pg.on('pageerror', lambda e: errors.append(str(e)))

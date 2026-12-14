@@ -9,6 +9,12 @@ permissions:
   contents: read
 jobs:
   verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    env:
+      GH_BROWSER: ${{ matrix.engine }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -24,11 +30,11 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: python -m pip install playwright==1.62.0
-      - run: npx playwright-core install --with-deps chromium
+      - run: npx playwright-core install --with-deps ${{ matrix.engine }}
       - run: npm run verify
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verification-results
+          name: verification-results-${{ matrix.engine }}
           path: verification-results/
           retention-days: 7

@@ -9,7 +9,7 @@ const activityScripts = import.meta.glob<string>('/public/activity-lib/**/*.js',
 });
 
 describe('Stage 2 Unified App Shell & Static Asset Integrity', () => {
-  it('renders unified header, all four diagram tabs, Smart Open button, and workspace slots', () => {
+  it('renders unified header, all five diagram tabs, Smart Open button, and workspace slots', () => {
     const html = renderToStaticMarkup(<App />);
     expect(html).toContain('UML Behavioral Diagram Studio');
     expect(html).toContain('State Machine Diagram');
@@ -22,7 +22,8 @@ describe('Stage 2 Unified App Shell & Static Asset Integrity', () => {
     expect(html).toContain('aria-label="狀態機工具列"');
     expect(html).toContain('aria-label="循序圖工具列"');
     expect(html).toContain('aria-label="活動圖工具列"');
-    expect(html.match(/data-save-json/g)).toHaveLength(4);
+    expect(html).toContain('aria-label="Interaction Overview canvas"');
+    expect(html.match(/data-save-json/g)).toHaveLength(5);
     expect(html.match(/Save to Browser/g)?.length).toBeGreaterThanOrEqual(3);
   });
 

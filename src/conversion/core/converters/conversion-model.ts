@@ -31,6 +31,7 @@ export type ExtensionPayload =
       operator: string;
       guard?: string;
       interactions?: string[];
+      bounds?: string;
       traceClassification?: "negative" | "asserted";
       expression: ProcessNode;
     }

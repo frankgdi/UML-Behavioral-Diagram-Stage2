@@ -43,6 +43,7 @@ class Parser {
   constructor(
     private readonly tokens: Token[],
     lexicalDiagnostics: Diagnostic[],
+    private readonly source: string,
   ) {
     this.diagnostics = [...lexicalDiagnostics];
   }
@@ -491,12 +492,16 @@ class Parser {
         return this.parseRegion(leftParen);
       }
 
-      if (this.match(TOKEN_TYPES.neg)) {
-        return this.parseCombinedFragment(leftParen, "neg");
-      }
-
-      if (this.match(TOKEN_TYPES.assert)) {
-        return this.parseCombinedFragment(leftParen, "assert");
+      // Only reserve fragment names in header position: legacy interactions
+      // such as "loop . C" and equation names must remain valid.
+      const op = this.peek().lexeme;
+      const next = this.tokens[this.index + 1]?.type;
+      if (op === "neg" || op === "assert" ||
+          ((op === "opt" || op === "break" || op === "loop" || op === "critical" ||
+            op === "ignore" || op === "consider") &&
+           (next === TOKEN_TYPES.colon || next === TOKEN_TYPES.leftBracket || next === TOKEN_TYPES.leftParen))) {
+        this.advance();
+        return this.parseCombinedFragment(leftParen, op);
       }
 
       if (this.match(TOKEN_TYPES.interrupt)) {
@@ -871,13 +876,54 @@ class Parser {
 
   private parseCombinedFragment(
     leftParen: Token,
-    operator: "neg" | "assert",
+    operator: CombinedFragmentNode["operator"],
   ): CombinedFragmentNode | null {
+    let bounds: string | undefined;
     let guard: string | undefined;
-    if (operator === "assert") {
-      const parsed = this.parseBracketText("assert");
-      if (parsed === null) return null;
-      guard = parsed;
+    let interactions: string[] | undefined;
+    if (operator === "loop" && this.match(TOKEN_TYPES.leftParen)) {
+      const bound = () => {
+        if (this.check(TOKEN_TYPES.numberLiteral) || this.peek().lexeme === "*") return this.advance().lexeme;
+        return null;
+      };
+      const first = bound();
+      const pair = this.match(TOKEN_TYPES.comma);
+      const last = pair ? bound() : first;
+      if (first === null || last === null || (pair && (first === "*" ||
+          (last !== "*" && BigInt(first) > BigInt(last)))) || !this.match(TOKEN_TYPES.rightParen)) {
+        this.report("PARSE_INVALID_LOOP_BOUNDS", "Expected loop(max) or loop(min,max) with ordered bounds.", this.peek());
+        return null;
+      }
+      bounds = (pair ? first : "0") + "," + last;
+    }
+    if (operator === "ignore" || operator === "consider") {
+      if (!this.match(TOKEN_TYPES.leftBracket)) {
+        this.report("PARSE_EXPECTED_LEFT_BRACKET", "Expected a list of interactions.", this.peek());
+        return null;
+      }
+      interactions = [];
+      do {
+        if (!this.check(TOKEN_TYPES.identifier) || this.peek().lexeme === "C") {
+          this.report("PARSE_EXPECTED_INTERACTION", "Expected an interaction name.", this.peek());
+          return null;
+        }
+        interactions.push(this.advance().lexeme);
+      } while (this.match(TOKEN_TYPES.comma));
+      if (!this.match(TOKEN_TYPES.rightBracket)) {
+        this.report("PARSE_EXPECTED_RIGHT_BRACKET", "Expected ']' after the interaction list.", this.peek());
+        return null;
+      }
+    } else if (operator === "assert" || operator === "opt" || operator === "break" ||
+               (operator === "loop" && this.check(TOKEN_TYPES.leftBracket))) {
+      const start = this.peek().span.end.offset;
+      const parts = this.parseBracketParts(operator, true);
+      if (!parts) return null;
+      if (parts.length !== 1) {
+        this.report("PARSE_EXPECTED_CONDITION", "Expected exactly one fragment condition.", this.previous());
+        return null;
+      }
+      // Do not insert spaces inside operators, nested calls or quoted strings.
+      guard = this.source.slice(start, this.previous().span.start.offset).trim();
     }
     if (!this.match(TOKEN_TYPES.colon)) {
       this.report("PARSE_EXPECTED_COLON", `Expected ':' after '${operator}'.`, this.peek());
@@ -890,7 +936,10 @@ class Parser {
       kind: "CombinedFragment",
       operator,
       ...(guard !== undefined ? { guard } : {}),
-      traceClassification: operator === "neg" ? "negative" : "asserted",
+      ...(bounds !== undefined ? { bounds } : {}),
+      ...(interactions !== undefined ? { interactions } : {}),
+      ...(operator === "neg" ? { traceClassification: "negative" as const } :
+        operator === "assert" ? { traceClassification: "asserted" as const } : {}),
       expression,
       span: mergeSpans(leftParen.span, end),
     };
@@ -1061,5 +1110,5 @@ class Parser {
 
 export function parseProgram(source: string): ParseResult {
   const lexicalResult = lex(source);
-  return new Parser(lexicalResult.tokens, lexicalResult.diagnostics).parse();
+  return new Parser(lexicalResult.tokens, lexicalResult.diagnostics, source).parse();
 }

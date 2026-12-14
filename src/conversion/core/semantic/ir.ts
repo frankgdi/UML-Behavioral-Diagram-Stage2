@@ -37,6 +37,7 @@ export type SemanticExtensionPayload =
       operator: string;
       guard?: string;
       interactions?: string[];
+      bounds?: string;
       traceClassification?: "negative" | "asserted";
       expression: SemanticExpr;
     }

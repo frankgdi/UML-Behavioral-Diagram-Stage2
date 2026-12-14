@@ -85,10 +85,10 @@ describe('native parser capabilities (intentionally not identical)', () => {
     expect(parseShared(expression).kind).toBe('ContinuationChain');
     expect(() => parseSequence(expression)).toThrow();
   });
-  it('PrettySD retains opt guard; shared and AD parsers currently reject native opt syntax', () => {
+  it('PrettySD and shared retain opt guards while AD remains specialized', () => {
     const expression = '(opt[ready]: a . C)';
     expect(parseSequence(expression)).toMatchObject({ kind: 'fragment', op: 'opt', guards: ['ready'] });
-    expect(() => parseShared(expression)).toThrow(); // Recorded capability gap for Task 1.
+    expect(parseShared(expression)).toMatchObject({ kind: 'CombinedFragment', operator: 'opt', guard: 'ready' });
     expect(() => AD.parseProcessAlgebra(expression)).toThrow();
   });
   it('shared and PrettySD parsers both retain assert guards; PrettyAD rejects assert', () => {

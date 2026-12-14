@@ -121,6 +121,7 @@ export interface CombinedFragmentNode extends AstNodeBase {
   operator: CombinedFragmentOperator;
   guard?: string;
   interactions?: string[];
+  bounds?: string;
   traceClassification?: "negative" | "asserted";
   expression: ExpressionNode;
 }

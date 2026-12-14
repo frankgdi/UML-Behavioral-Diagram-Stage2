@@ -1,4 +1,4 @@
-import { chromium } from 'playwright-core';
+import { chromium, firefox, webkit } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { preview } from 'vite';
@@ -6,6 +6,10 @@ import { preview } from 'vite';
 // Use one explicit browser for the Node and Python Playwright suites.
 // With no override, use Playwright's installed Chromium.
 export async function launchVerificationBrowser() {
+  const engine = process.env.GH_BROWSER || 'chromium';
+  if (engine === 'firefox') return firefox.launch({ headless: true });
+  if (engine === 'webkit') return webkit.launch({ headless: true });
+  assert.equal(engine, 'chromium', 'Unknown GH_BROWSER');
   const executablePath = process.env.CHROME_PATH;
   const channel = process.env.O3_BROWSER_CHANNEL;
   return chromium.launch({

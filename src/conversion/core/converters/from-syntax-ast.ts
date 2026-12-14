@@ -86,6 +86,7 @@ function toProcessNode(node: ExpressionNode): ProcessNode {
           operator: node.operator,
           ...(node.guard !== undefined ? { guard: node.guard } : {}),
           ...(node.interactions !== undefined ? { interactions: node.interactions } : {}),
+          ...(node.bounds !== undefined ? { bounds: node.bounds } : {}),
           ...(node.traceClassification !== undefined
             ? { traceClassification: node.traceClassification }
             : {}),
