@@ -49,7 +49,10 @@ export function prettyToRaw({ diagramId, algebra, model }) {
         throw new Error("Invalid reference participants: " + node.name);
       }
       references.push({ id: "ref" + (references.length + 1), label: ref.label ?? node.name,
-        lifelineIds: ref.participants, afterMessageId: messages.at(-1)?.id });
+        lifelineIds: ref.participants, afterMessageId: messages.at(-1)?.id,
+        ...(parentId ? { parentFragmentId: parentId } : {}),
+        ...(typeof ref.targetDiagramId === 'string' ? { targetDiagramId: ref.targetDiagramId, height: Number.isFinite(ref.height) ? ref.height : 56 } : {}),
+        ...(ref.participantBindings ? { participantBindings: ref.participantBindings } : {}) });
       return;
     }
     const frame = { id: "fragment" + (fragments.length + 1), parentId, type: node.op,
@@ -76,6 +79,7 @@ export function prettyToRaw({ diagramId, algebra, model }) {
   });
   return { diagramId: diagramId || model.title || "pretty-diagram", title: model.title,
     meta: { source: algebra, context: { participants: model.participants, interactions: model.interactions, references: model.references } },
+    ...(model.interactionDefinitions ? { interactionDefinitions: model.interactionDefinitions } : {}),
     lifelines, messages, fragments, references, activations,
     notes: [...(model.notes ?? []), ...(model.constraints ?? []).map(c => ({...c, text: "{" + c.text + "}"}))] };
 }

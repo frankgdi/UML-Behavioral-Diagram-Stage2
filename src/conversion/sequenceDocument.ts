@@ -10,7 +10,33 @@ const messageTypes: Record<string, string> = {
   delete: 'destroy', destroy: 'destroy', found: 'found', lost: 'lost',
 };
 
+// Build each named definition using the existing sequence conversion and layout.
+// Keep unsupported reference placeholders and preserve the original root conversion.
 export function sequenceDocument(project: DiagramProcessAlgebra, body: Behavior, definitions: ReadonlyMap<string, Behavior>) {
+  const root = buildSequenceDocument(project, body, definitions);
+  const catalog: Record<string, ReturnType<typeof buildSequenceDocument>> = {};
+  const visited = new Set<string>();
+  function resolveReferences(model: ReturnType<typeof buildSequenceDocument>) {
+    for (const ref of model.references ?? []) {
+      const id = string(ref.targetDiagramId);
+      if (!id || visited.has(id)) continue;
+      visited.add(id);
+      const definition = definitions.get(id);
+      if (!definition) continue;
+      try {
+        const child = buildSequenceDocument({ ...project, name: id }, definition, definitions);
+        Object.defineProperty(catalog, id, { value: child, enumerable: true });
+        resolveReferences(child);
+      } catch {
+        // Existing conversion may not support a subordinate construct. Do not invent its layout.
+      }
+    }
+  }
+  resolveReferences(root);
+  return Object.keys(catalog).length ? { ...root, interactionDefinitions: catalog } : root;
+}
+
+function buildSequenceDocument(project: DiagramProcessAlgebra, body: Behavior, definitions: ReadonlyMap<string, Behavior>) {
   const raw: SequenceRawDiagram = { diagramId: project.name, title: project.name, lifelines: [], messages: [], fragments: [], references: [] };
   const lifelines = new Map<string, { id: string; label?: string; role?: string }>();
   if (Array.isArray(project.context.participants)) {
@@ -82,7 +108,12 @@ export function sequenceDocument(project: DiagramProcessAlgebra, body: Behavior,
       }
       case 'reference': {
         if (parentId) throw new Error('This Sequence renderer cannot place a reference inside a combined fragment.');
-        const ref = { id: `ref-${refs.length + 1}`, label: node.target, lifelineIds: referenceLifelines(node.target) };
+        const supplied = record(record(project.context.references)[node.target]);
+        const ref = { id: `ref-${refs.length + 1}`, label: node.target, lifelineIds: referenceLifelines(node.target),
+          // Preserve the existing converter's reserved reference row and message order.
+          height: 56, ...(definitions.has(node.target) ? { targetDiagramId: node.target } : {}),
+          ...(supplied.participantBindings ? { participantBindings: supplied.participantBindings } : {}),
+        };
         refs.push(ref);
         pendingRefs.push(ref);
         return;

@@ -1,0 +1,131 @@
+Focused test run (Vitest test import temporarily replaced by node:test; no assertions changed)
+TAP version 13
+# Subtest: optional hierarchy contract preserves target and supplied participant bindings
+ok 1 - optional hierarchy contract preserves target and supplied participant bindings
+  ---
+  duration_ms: 4.806294
+  type: 'test'
+  ...
+# Subtest: collapse preserves behavior, frame width, operator and saved expanded geometry
+ok 2 - collapse preserves behavior, frame width, operator and saved expanded geometry
+  ---
+  duration_ms: 11.560236
+  type: 'test'
+  ...
+# Subtest: fade and hide preserve geometry; fade only content, hide descendants
+ok 3 - fade and hide preserve geometry; fade only content, hide descendants
+  ---
+  duration_ms: 8.152694
+  type: 'test'
+  ...
+# Subtest: recursive compact expansion uses saved local layout and distinct occurrence paths
+ok 4 - recursive compact expansion uses saved local layout and distinct occurrence paths
+  ---
+  duration_ms: 5.629992
+  type: 'test'
+  ...
+# Subtest: compact fragments transform their contained messages without changing their coordinates
+ok 5 - compact fragments transform their contained messages without changing their coordinates
+  ---
+  duration_ms: 2.38208
+  type: 'test'
+  ...
+# Subtest: depth changes both fragment and reference hierarchy independently of viewport
+ok 6 - depth changes both fragment and reference hierarchy independently of viewport
+  ---
+  duration_ms: 1.466454
+  type: 'test'
+  ...
+# Subtest: cyclic and unresolved references terminate safely
+ok 7 - cyclic and unresolved references terminate safely
+  ---
+  duration_ms: 2.619437
+  type: 'test'
+  ...
+# Subtest: old models still render and explicit parent membership beats inference
+ok 8 - old models still render and explicit parent membership beats inference
+  ---
+  duration_ms: 0.983979
+  type: 'test'
+  ...
+# Subtest: pointer-centered zoom and boundary hit distances
+ok 9 - pointer-centered zoom and boundary hit distances
+  ---
+  duration_ms: 0.540252
+  type: 'test'
+  ...
+# Subtest: root and child window persistence are independent and restore saved layouts
+ok 10 - root and child window persistence are independent and restore saved layouts
+  ---
+  duration_ms: 2.210282
+  type: 'test'
+  ...
+# Subtest: child launch resolves the original definition and retains only genuine external context
+ok 11 - child launch resolves the original definition and retains only genuine external context
+  ---
+  duration_ms: 2.333187
+  type: 'test'
+  ...
+# Subtest: fragment-owned references follow parent visibility and nesting depth
+ok 12 - fragment-owned references follow parent visibility and nesting depth
+  ---
+  duration_ms: 0.976087
+  type: 'test'
+  ...
+# Subtest: a nested reference back to the original root stops safely
+ok 13 - a nested reference back to the original root stops safely
+  ---
+  duration_ms: 2.572737
+  type: 'test'
+  ...
+# Subtest: J&K canonical parentId handles equal-membership AST fragments and null roots
+ok 14 - J&K canonical parentId handles equal-membership AST fragments and null roots
+  ---
+  duration_ms: 0.128203
+  type: 'test'
+  ...
+# Subtest: portable window launch preserves source and uses a separate URL fragment
+ok 15 - portable window launch preserves source and uses a separate URL fragment
+  ---
+  duration_ms: 1.02472
+  type: 'test'
+  ...
+# Subtest: native JSON and all three Pretty fixtures still import and render
+ok 16 - native JSON and all three Pretty fixtures still import and render
+  ---
+  duration_ms: 9.386928
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 154.188893
+
+Compatibility checks via temporary Node TypeScript/JSON loader
+PASS real R&S conversion and original reference row clearance
+PASS Smart Open routing
+PASS preset demo-sequence-1 original geometry identical
+PASS preset uml-25-showcase original geometry identical
+PASS preset login-retry-flow original geometry identical
+PASS preset comparison-six-eleven original geometry identical
+PASS preset pretty-workflow original geometry identical
+PASS preset pretty-messages original geometry identical
+PASS preset pretty-fragments original geometry identical
+PASS preset hierarchy-order new
+
+Focused TypeScript check: PASS (converter, shared contracts, Sequence types and declaration files)
+
+In-memory Chromium editor DOM harness (not full React app)
+PASS actual DOM frame menus, all modes and child launch callback
+PASS keyboard depth/zoom, wheel, pan, unchanged behavior and layout
+
+Dependency installation: FAILED offline; online attempt timed out.
+npm error code ENOTCACHED
+npm error request to https://registry.npmjs.org/yallist/-/yallist-3.1.1.tgz failed: cache mode is 'only-if-cached' but no cached response is available.
+npm error A complete log of this run can be found in: /home/oai/.npm/_logs/2026-12-13T16_57_47_274Z-debug-0.log
+Full React typecheck / Vitest / Vite build / production browser E2E: NOT RUN.

@@ -119,3 +119,18 @@ All existing `RawDiagram` and `LayoutModel` files remain 100% valid without modi
 - `references[]`: `{ id, label, x, y, width, height, lifelineIds? }` (UML `ref` interaction use frame).
 - `activations[]`: `{ id?, lifeline, startMessageId?, endMessageId?, startY?, endY?, level? }`.
 - `notes[]`: `{ id, text, x, y, width, height, targetLifeline? }`.
+
+## Hierarchical navigation extension (backward compatible)
+
+The original `RawDiagram` and `LayoutModel` remain valid. Optional fields:
+
+- `interactionDefinitions`: a registry keyed by stable diagram ID; each value is a RawDiagram or LayoutModel whose `diagramId` equals that key. Definitions may refer to other registry entries; they do not recursively embed duplicate definitions.
+- `references[].targetDiagramId`: lookup key, not a display label. A missing target stays a graphical reference placeholder. `participantBindings` maps local participant ID to parent participant ID and is never inferred.
+- `fragments[].parentId`: existing J&K canonical explicit parent; `parentFragmentId` is accepted as a legacy input alias for fragments. Explicit `null` means root. Without an explicit parent, strict message membership containment is used.
+- `references[]`, `notes[]`, `activations[]` may supply `parentFragmentId` to associate content with a specific fragment. Reference membership is not guessed from coordinates. An activation spanning multiple fragments is not assigned to a fragment unless the supplied membership or endpoints establish one.
+- `navigation`: display-only state: `frames` maps JSON occurrence paths to `expanded`, `collapsed`, `faded`, `hidden`, `compact`; `depth` is null or 1–3; `viewport` contains `zoom`, `panX`, `panY`; `externalContext` is a boolean; `localLayouts` caches resolved local layouts. The expanded frame coordinates remain in the original `fragments` and `references` records. Navigation does not change PA metadata, ordering or membership.
+- `navigationContext` and `navigationViewKey` are optional child-window fields. Child views save separately under `dsd:view:` rather than overwriting the parent's `dsd:layout:`. Portable view launch files use `kind: "dsd-child-view-v1"` and carry an existing definition ID and a snapshot of the source registry. Smart Open recognizes them.
+
+The R&S converter supplies reachable named definitions using its existing sequence conversion; unsupported child definitions remain unresolved. Pretty import preserves explicit hierarchy metadata if supplied. Existing converted reference rows retain their original height; larger frames must be supplied by the model or resized explicitly by the user, never by navigation.
+
+See `src/sequence/shared/hierarchy-order.json` and `docs/sequence-navigation/examples/` for working data examples.

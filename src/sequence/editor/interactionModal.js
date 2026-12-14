@@ -91,7 +91,28 @@ export function createContextMenu(containerEl, { onSelectType }) {
 
   document.body.appendChild(menu);
 
-  function show(clientX, clientY) {
+  const drawingItems = Array.from(menu.children);
+  function show(clientX, clientY, commands = null) {
+    menu.replaceChildren();
+    if (commands) {
+      const heading = document.createElement('div');
+      heading.className = 'dsd-menu-heading';
+      heading.textContent = 'Interaction Display';
+      menu.appendChild(heading);
+      for (const command of commands) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'dsd-context-menu-item';
+        button.textContent = command.label;
+        button.disabled = Boolean(command.disabled);
+        button.addEventListener('click', e => {
+          e.stopPropagation();
+          hide();
+          command.run();
+        });
+        menu.appendChild(button);
+      }
+    } else menu.append(...drawingItems);
     menu.hidden = false;
     const menuRect = menu.getBoundingClientRect();
     const margin = 8;

@@ -27,6 +27,7 @@ export interface SequenceFragmentOperand {
 export interface SequenceFragment {
   id: string;
   parentId?: string | null;
+  parentFragmentId?: string | null;
   type: string;
   origin?: string;
   label?: string;
@@ -50,7 +51,23 @@ export interface SequenceLayoutCost {
   unwantedLifelines: number;
 }
 
+export interface SequenceNavigation {
+  frames: Record<string, string>;
+  depth: 1 | 2 | 3 | null;
+  viewport: { zoom: number; panX: number; panY: number };
+  externalContext: boolean;
+  localLayouts: Record<string, SequenceLayoutModel>;
+}
+export interface SequenceNavigationContext {
+  parentTitle: string;
+  fragment: string | null;
+  bindings: Array<[string, string]>;
+}
 export interface SequenceLayoutModel {
+  navigation?: SequenceNavigation;
+  interactionDefinitions?: Record<string, SequenceRawDiagram | SequenceLayoutModel>;
+  navigationContext?: SequenceNavigationContext;
+  navigationViewKey?: string;
   format?: string;
   version?: number;
   diagramId: string;
@@ -72,6 +89,7 @@ export interface SequenceLayoutModel {
 }
 
 export interface SequenceRawDiagram {
+  interactionDefinitions?: Record<string, SequenceRawDiagram | SequenceLayoutModel>;
   diagramId: string;
   title?: string;
   meta?: ProcessAlgebraMeta;
@@ -90,9 +108,11 @@ export interface SequenceDemoPreset {
 }
 
 export interface SequenceEditorHandle {
+  setExternalContext: (visible: boolean) => void;
   getModel: () => SequenceLayoutModel;
   setModel: (nextModel: SequenceLayoutModel) => void;
   exportSvg: () => string;
+  deactivate: () => void;
   getScale: () => number;
   setScale: (scale: number) => number;
   fitToContainer: () => number;

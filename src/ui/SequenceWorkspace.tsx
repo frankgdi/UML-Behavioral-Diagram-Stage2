@@ -1,5 +1,7 @@
 /** Unified Sequence Diagram workspace (Groups J&K latest ce23186 + Zoom/Fit + Smart Open). */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { makeWindowSpec, resolveWindowModel, restoreViewGeometry } from '../sequence/editor/windowView.js';
+import { makeViewFile, makeViewUrl, newViewToken, readViewFile } from '../sequence/editor/portableView.js';
 import { readProcessAlgebra } from '../conversion/source';
 import { mountEditor } from '../sequence/editor/svgEditor.js';
 import { computeInitialLayout } from '../sequence/layout/layoutEngine.js';
@@ -10,6 +12,8 @@ import {
   loadOrComputeLayout,
   parseImportedJson,
   saveLayout,
+  saveWindowView,
+  loadWindowView,
   serializeLayout,
 } from '../sequence/persistence/storage.js';
 import { BUILTIN_DEMOS } from '../sequence/shared/demos.js';
@@ -47,11 +51,32 @@ export const SequenceWorkspace = forwardRef<DiagramWorkspaceHandle, SequenceWork
     const ensureEditor = useCallback((model: SequenceLayoutModel) => {
       if (editorRef.current) {
         editorRef.current.setModel(model);
+        setModelSummary(editorRef.current.getModel());
       } else if (canvasHostRef.current) {
         editorRef.current = mountEditor(canvasHostRef.current, model, {
           isActive: () => isActiveRef.current,
+          onOpenFrame(handle, source) {
+            try {
+              const spec = makeWindowSpec(handle, source, source.navigationViewKey ?? '', {width: window.innerWidth, height: window.innerHeight});
+              if (!spec) throw new Error('Interaction definition is unavailable.');
+              const token = newViewToken();
+              spec.key = JSON.stringify([spec.key, token]);
+              const href = makeViewUrl(window.location.href, token, spec);
+              // A blank window opened directly from the user gesture avoids opener access after navigation.
+              const child = href.length < 1000000 ? window.open('about:blank', '_blank') : null;
+              if (child) { child.opener = null; child.location.replace(href); }
+              else {
+                downloadFile(`${spec.targetDiagramId}-view.json`, JSON.stringify(makeViewFile(spec)), 'application/json');
+                setStatus({text: 'Popup unavailable. Open the downloaded view using Smart Open in another window.', isError: false});
+              }
+            } catch (error) { setStatus({text: String(error), isError: true}); }
+          },
           onScaleChange(nextScale) {
             setZoomPercent(Math.round(nextScale * 100));
+          },
+          onViewChange() {
+            setIsDirty(true);
+            setStatus({text: "Viewport modified — Save to Browser or Save JSON to keep this view.", isError: false});
           },
           onChange(nextModel) {
             setModelSummary(nextModel);
@@ -59,6 +84,7 @@ export const SequenceWorkspace = forwardRef<DiagramWorkspaceHandle, SequenceWork
             setStatus({ text: '有未儲存的修改（點擊 Save to Browser 儲存至瀏覽器，或 Ctrl+S 下載 JSON）', isError: false });
           },
         });
+        setModelSummary(editorRef.current.getModel());
       }
     }, []);
 
@@ -93,7 +119,13 @@ export const SequenceWorkspace = forwardRef<DiagramWorkspaceHandle, SequenceWork
     const importJsonText = useCallback(
       (text: string, filename: string) => {
         try {
-          const { model, source } = parseImportedJson(text, computeInitialLayout);
+          const view = readViewFile(JSON.parse(text));
+          const imported = view ? null : parseImportedJson(text, computeInitialLayout);
+          const model = view ? {
+            ...restoreViewGeometry(resolveWindowModel(view.spec), view.model ?? loadWindowView(view.spec.key)),
+            navigationContext: view.spec.context, navigationViewKey: view.spec.key,
+          } : imported!.model;
+          const source = imported?.source ?? 'imported-layout';
           currentRawRef.current = null;
           openedModelRef.current = JSON.parse(JSON.stringify(model)) as SequenceLayoutModel;
           ensureEditor(model);
@@ -124,13 +156,15 @@ export const SequenceWorkspace = forwardRef<DiagramWorkspaceHandle, SequenceWork
       };
     }, [openPresetByIndex]);
 
+    useEffect(() => { if (!isActive) editorRef.current?.deactivate(); }, [isActive]);
+
     useImperativeHandle(
       ref,
       () => ({
         importJsonText,
         getProcessAlgebra() {
           const model = editorRef.current?.getModel();
-          return model ? readProcessAlgebra(model.title || model.diagramId, model.meta) : null;
+          return model && !model.navigationContext ? readProcessAlgebra(model.title || model.diagramId, model.meta) : null;
         },
         fitToView() {
           editorRef.current?.fitToContainer();
@@ -141,7 +175,14 @@ export const SequenceWorkspace = forwardRef<DiagramWorkspaceHandle, SequenceWork
 
     const handleSaveBrowser = () => {
       if (!editorRef.current) return;
-      const saved = saveLayout(editorRef.current.getModel());
+      const current = editorRef.current.getModel();
+      let saved: SequenceLayoutModel;
+      try { saved = current.navigationViewKey ? saveWindowView(current.navigationViewKey, current) : saveLayout(current); }
+      catch {
+        downloadFile(`${current.diagramId}-layout.json`, serializeLayout(current), 'application/json');
+        setStatus({text: 'Browser storage unavailable; portable JSON backup downloaded.', isError: false});
+        return;
+      }
       openedModelRef.current = JSON.parse(JSON.stringify(saved)) as SequenceLayoutModel;
       setModelSummary(saved);
       setIsDirty(false);
@@ -280,16 +321,16 @@ export const SequenceWorkspace = forwardRef<DiagramWorkspaceHandle, SequenceWork
           </div>
 
           <div className="toolbar-group">
-            <button type="button" onClick={() => editorRef.current?.openAddLifeline()}>
+            <button type="button" disabled={Boolean(modelSummary?.navigationContext)} onClick={() => editorRef.current?.openAddLifeline()}>
               + Lifeline
             </button>
-            <button type="button" onClick={() => editorRef.current?.openAddMessage()}>
+            <button type="button" disabled={Boolean(modelSummary?.navigationContext)} onClick={() => editorRef.current?.openAddMessage()}>
               + Message
             </button>
-            <button type="button" onClick={() => editorRef.current?.startDrawMode('alt')}>
+            <button type="button" disabled={Boolean(modelSummary?.navigationContext)} onClick={() => editorRef.current?.startDrawMode('alt')}>
               + Fragment
             </button>
-            <button type="button" onClick={() => editorRef.current?.startDrawMode('ref')}>
+            <button type="button" disabled={Boolean(modelSummary?.navigationContext)} onClick={() => editorRef.current?.startDrawMode('ref')}>
               + Ref
             </button>
           </div>
@@ -316,6 +357,16 @@ export const SequenceWorkspace = forwardRef<DiagramWorkspaceHandle, SequenceWork
           </section>
 
           <div className="side-panel">
+            {modelSummary?.navigationContext && <section className="panel-card">
+              <h2>Interaction context</h2>
+              <label><input type="checkbox" checked={modelSummary.navigation?.externalContext !== false}
+                onChange={(event) => editorRef.current?.setExternalContext(event.target.checked)} /> Show External Context</label>
+              {modelSummary.navigation?.externalContext !== false && <>
+                <p>Referenced from: {modelSummary.navigationContext.parentTitle}</p>
+                {modelSummary.navigationContext.fragment && <p>{modelSummary.navigationContext.fragment}</p>}
+                {modelSummary.navigationContext.bindings.map(([child, parent], index) => <p key={index}>{child} → {parent}</p>)}
+              </>}
+            </section>}
             <section className="panel-card">
               <h2>循序圖資訊</h2>
               {modelSummary ? (
@@ -386,6 +437,7 @@ export const SequenceWorkspace = forwardRef<DiagramWorkspaceHandle, SequenceWork
                 <li>水平拖曳 <b>Lifeline</b> 可即時重排順序並自動調整 Fragment 寬度</li>
                 <li>垂直拖曳 <b>Message</b> 可調整時間順序；雙擊可編輯名稱與 8 種 UML 箭頭</li>
                 <li>拖曳 <b>Fragment</b> 五角形標籤移動位置、右下角縮放、拖曳虛線調整 Operand 位置</li>
+                <li>Right-click frame boundary: Interaction Display. Focus canvas and press 1–3 for hierarchy depth; Ctrl+Plus/Minus for zoom.</li>
                 <li>畫布空白處按<b>右鍵</b>可快速建立各式 Combined Fragment 或 Ref</li>
                 <li>直接用<b>滑鼠滾輪</b>縮放（空白處拖曳可平移），或使用工具列按鈕與 <b>Fit to View</b></li>
               </ul>

@@ -46,6 +46,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function detectDiagramKind(parsed: unknown): DiagramKind | null {
   if (!isRecord(parsed)) return null;
 
+  if (parsed.kind === "dsd-child-view-v1" && isRecord(parsed.spec)) return "sequence";
+
   // 1. Explicit unified format header
   if (typeof parsed.format === 'string') {
     const fmt = parsed.format.toLowerCase();

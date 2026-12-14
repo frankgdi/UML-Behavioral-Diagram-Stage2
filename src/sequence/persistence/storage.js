@@ -9,10 +9,13 @@ export const STORAGE_PREFIX = "dsd:layout:";
 
 function getDefaultStorage(storage) {
   if (storage) return storage;
-  if (typeof globalThis !== "undefined" && globalThis.localStorage) {
-    return globalThis.localStorage;
-  }
-  throw new Error("No storage backend available.");
+  return {
+    getItem(key) { try { return globalThis.localStorage.getItem(key); } catch { return null; } },
+    setItem(key, value) { globalThis.localStorage.setItem(key, value); },
+    removeItem(key) { try { globalThis.localStorage.removeItem(key); } catch { /* unavailable */ } },
+    get length() { try { return globalThis.localStorage.length; } catch { return 0; } },
+    key(index) { try { return globalThis.localStorage.key(index); } catch { return null; } },
+  };
 }
 
 /**
@@ -193,4 +196,20 @@ export function parseImportedJson(jsonText, computeFn) {
   }
 
   throw new Error("Imported JSON does not match LayoutModel or RawDiagram schema.");
+}
+// Child-window layouts use a different namespace so they cannot overwrite a root view.
+export function saveWindowView(key, model, storage) {
+  if (!isValidLayoutModel(model)) throw new Error('Cannot save invalid child layout.');
+  const payload = { ...JSON.parse(JSON.stringify(model)), savedAt: new Date().toISOString() };
+  getDefaultStorage(storage).setItem(`dsd:view:${key}`, JSON.stringify(payload));
+  return payload;
+}
+export function loadWindowView(key, storage) {
+  try {
+    const model = JSON.parse(getDefaultStorage(storage).getItem(`dsd:view:${key}`));
+    return isValidLayoutModel(model) ? model : null;
+  } catch { return null; }
+}
+export function deleteWindowView(key, storage) {
+  getDefaultStorage(storage).removeItem(`dsd:view:${key}`);
 }

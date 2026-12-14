@@ -17,3 +17,6 @@ export declare function parseImportedJson(
   jsonText: string,
   computeFn: (raw: SequenceRawDiagram) => SequenceLayoutModel,
 ): { model: SequenceLayoutModel; source: 'imported-layout' | 'imported-raw' | 'imported-pretty' };
+
+export function saveWindowView(key: string, model: SequenceLayoutModel, storage?: Storage): SequenceLayoutModel;
+export function loadWindowView(key: string, storage?: Storage): SequenceLayoutModel | null;

@@ -248,6 +248,8 @@ it('keeps the next pre outside a trailing line comment in the previous post', ()
     expect(result.messages.map(({ interaction }: { interaction: string }) => interaction)).toEqual(['i3']);
     expect(result.references).toHaveLength(1);
     expect(result.references[0].label).toBe('Prepare');
+    expect(result.references[0].targetDiagramId).toBe('Prepare');
+    expect(result.interactionDefinitions.Prepare.messages.map(({ interaction }: { interaction: string }) => interaction)).toEqual(['i1']);
     expect(result.references[0].y + result.references[0].height).toBeLessThan(result.messages[0].y);
   });
 

@@ -2,7 +2,7 @@
 
 ## Scope and approach
 
-The task is to consolidate verification, not to replace any editor's algorithms. The reference baseline is the classroom Stage 2 repository at `fb863a23c889b526361fe18676b678b5d6852847` (retrieved 13 December 2026). Its **46 Vitest files / 529 cases** passed before changes. All are retained, including their assertions, along with the original browser and Python verification scripts. The new contract suites compare real native implementations using the same inputs and independent expected outcomes. Production editor code is unchanged.
+The task is to consolidate verification, not to replace any editor's algorithms. The reference baseline is the classroom Stage 2 repository at `dd045d446d280fa30d1a46934d7c856cc8681963` (retrieved 14 December 2026). Its **47 Vitest files / 545 cases** passed before changes. All are retained, including their assertions, along with the original browser and Python verification scripts. The new contract suites compare real native implementations using the same inputs and independent expected outcomes. Production editor code is unchanged.
 
 The separate earlier GH navigation implementation is not copied over the classroom's subsequent I&P hierarchy implementation: their persisted schemas differ. The earlier fork history is retained. This branch starts at the classroom baseline so other teams can merge only the verification work.
 
@@ -33,11 +33,21 @@ npm run verify
 On Linux, if system libraries are missing, use `npx playwright-core install --with-deps chromium`. If a compatible Chrome/Chromium or Edge is installed, set `CHROME_PATH` to its executable instead of downloading Chromium. Example PowerShell: `$env:CHROME_PATH = "C:\Program Files\Google\Chrome\Application\chrome.exe"`. The same binary is then used by JavaScript and Python. Set `PYTHON` if Python is not on PATH (on Windows defaults to `python`, on Unix to `python3`). The previous `O3_BROWSER_CHANNEL` override remains available for JS browser scripts; for cross-language validation prefer `CHROME_PATH`.
 
 - `npm test`: previous Vitest entry point, now includes the GH suites.
-- `npm run test:contract`: only the new cross-editor contracts.
-- `npm run verify:core`: typecheck, every Vitest case, production build; browser suites explicitly marked **skipped**, not passed.
-- `npm run verify`: the core stages, all existing browser checks, new GH browser round trip, and I&P's Python Activity hierarchy check. A failed requested stage returns nonzero. A missing browser/Python dependency is a failure, not a silent skip.
+- `npm run test:contract`: the cross-editor and verification-policy contracts.
+- `npm run test:mutation`: run three targeted mutations in an isolated copy.
+- `npm run test:coverage`: run the Vitest suite with V8 coverage; no browser required.
+- `npm run verify:core`: typecheck, every Vitest case, production build; mutation and browser suites explicitly marked **skipped**, not passed.
+- `npm run verify`: the core stages with V8 coverage, targeted mutation testing, all existing browser checks, new GH browser round trip, and I&P's Python Activity hierarchy check. A failed requested stage returns nonzero. A missing browser/Python dependency is a failure, not a silent skip.
 - `python scripts/run_checks.py`: existing groupctl worktree bootstrap, delegates to the same core runner.
 - Each run writes `verification-results/<UTC-run-id>/summary.json`, `summary.md`, Vitest JSON, stage logs, and browser screenshots where enabled. Output is .gitignored; attach it when handing off bugs. The full run is suitable as a CI command after installing test dependencies.
+
+## What prevents false positives
+
+- **Discovery:** every top-level `.mjs` in `tests/browser` except `support.mjs` is run. Missing required suites fail verification. Vitest disallows focused runs; empty, skipped, failed and incomplete reports fail the gate. Core mode deliberately excludes browser and mutation stages.
+- **Persistence:** before both browser restore and Smart Open, each editor must display a demonstrably different document. The test compares native JSON and rendered SVG bounding boxes/transforms after reopening. It checks SD references, definitions and navigation as well as AD nested frames. Activity rollback requires the original node, all frames and a protection notice together.
+- **Graph invariants:** 16 deterministic combinations of shortcuts, feedback and duplicate endpoint pairs are exercised across all three editors, twice per graph. Failures report the reproducible mask. The checks verify the intended move, coordinates, node identity and edge multiplicity.
+- **Conversion:** verify actual execution links rather than relying solely on serialized order. Check sequence sender, receiver, time ordering, labels and a named child after an edit and reopen.
+- **Fault injection:** a clean baseline of 62 cases precedes three isolated mutations. Each must fail an expected assertion with unchanged test discovery. A crash, timeout, collection error or changed target is not a detection. This is a focused smoke test, not a full mutation score.
 
 ## Tested features and comparative evidence
 
@@ -74,16 +84,19 @@ The evidence supports keeping the common parser's named equations and diagnostic
 
 ## Execution evidence (14 December 2026, after refactoring)
 
-Reference baseline: 529/529 Vitest cases (46 files).
-New automated contracts: 46 parser + 28 native editor + 30 conversion = **104**.
-Full verification results: **633/633 Vitest cases (49 files)**, zero failed or skipped; TypeScript check and production build passed.
+Reference baseline: 545/545 Vitest cases (47 files), run from a separate classroom checkout.
+New automated contracts: 46 parser + 31 native editor + 31 conversion + 8 runner policy = **116**.
+Full verification results: **661/661 Vitest cases (51 files)**, zero failed or skipped; TypeScript check and production build passed.
 
 | Browser verification stage | Result |
 | --- | --- |
 | Existing Stage 2 editor regression | PASS — combined menu and print/PDF path; SMD, SD and AD persistence, interactions and SVG |
 | Existing O1/O3 modification | PASS — boundary hits, eligibility, geometry, accept/reject, nesting and reopen |
 | Existing R&S conversion preview | PASS — both popup fallback modes |
+| Sequence navigation | PASS — display modes, nested references, pan/zoom, child windows and saved navigation |
 | New GH native round trip | PASS — all three editor tabs, browser reload/storage isolation and Smart Open |
 | Existing I&P Activity hierarchy | PASS — 23/23 individual checks |
 
-All eight stages passed, including all five browser suites, on Linux, Node 24.24.0, Python 3.12.16, headless Chromium 158.0.8127.0. Actual generated summary data is in [GH_TASK8_RUN.json](GH_TASK8_RUN.json). Run the full command above to produce fresh evidence and screenshots in the local results directory.
+All three injected defects were detected: Activity JSON routed to Sequence, a single unsupported object flow silently accepted, and Sequence fragment loss on export. No original files were mutated. Vitest V8 coverage was 73.16% of lines and 83.62% of branches in the reported files. This excludes browser execution and is not a measure of UML semantic completeness. UI checks compare selected geometry, not pixel-perfect images.
+
+All ten stages passed, including all six browser suites, on Linux, Node 24.24.0, Python 3.12.16, headless Chromium 158.0.8127.0. Actual generated summary data is in [GH_TASK8_RUN.json](GH_TASK8_RUN.json). Run the full command above to produce fresh evidence and screenshots in the local results directory.

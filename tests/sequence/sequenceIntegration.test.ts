@@ -13,8 +13,8 @@ import sixEleven from '../../src/sequence/shared/six-eleven.json';
 import { detectDiagramKind } from '../../src/shared/diagramContract';
 
 describe('Stage 2 Sequence integration (Groups J&K ce23186)', () => {
-  it('bundles all 7 built-in demos (including 3 Pretty Sequence presets) without runtime fetch', () => {
-    expect(BUILTIN_DEMOS).toHaveLength(7);
+  it('bundles all 8 built-in demos (including 3 Pretty Sequence presets) without runtime fetch', () => {
+    expect(BUILTIN_DEMOS).toHaveLength(8);
     for (const demo of BUILTIN_DEMOS) {
       const laidOut = computeInitialLayout(demo.raw);
       expect(laidOut.lifelines.length).toBeGreaterThan(0);
@@ -94,7 +94,7 @@ describe('Stage 2 Sequence integration (Groups J&K ce23186)', () => {
     expect(reloaded.model.fragments).toEqual(afterDragMsg.fragments);
   });
 
-  it('prevents text/tab overlaps across all 7 built-in sequence demos (nested tabs, headerNotes, guards, and dividers)', () => {
+  it('prevents text/tab overlaps across all 8 built-in sequence demos (nested tabs, headerNotes, guards, and dividers)', () => {
     for (const demo of BUILTIN_DEMOS) {
       const laidOut = computeInitialLayout(demo.raw);
       const showFrame = laidOut.showFrame !== false;

@@ -6,6 +6,7 @@
  *  3. Nested Login & Retry flow with auto lifeline placement
  */
 
+import hierarchyOrder from "./hierarchy-order.json";
 import sampleRaw from "./sample-raw.json";
 import sixElevenRaw from "./six-eleven.json";
 import prettyWorkflow from "../pretty/workflow.json";
@@ -276,3 +277,6 @@ export const BUILTIN_DEMOS = [
     raw: prettyToRaw(prettyFragments),
   },
 ];
+
+export const HIERARCHY_DEMO = hierarchyOrder;
+BUILTIN_DEMOS.push({ id: hierarchyOrder.diagramId, name: "8. Hierarchical Order Navigation (ref, alt, par)", raw: hierarchyOrder });

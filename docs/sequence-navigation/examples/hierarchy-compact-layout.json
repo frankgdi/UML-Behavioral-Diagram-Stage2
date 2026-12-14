@@ -1,0 +1,451 @@
+{
+  "diagramId": "hierarchy-order",
+  "interactionDefinitions": {
+    "payment": {
+      "diagramId": "payment",
+      "title": "ProcessPayment",
+      "lifelines": [
+        "Processor",
+        "Gateway"
+      ],
+      "messages": [
+        {
+          "id": "p1",
+          "sender": "Processor",
+          "receiver": "Gateway",
+          "interaction": "requestPayment"
+        },
+        {
+          "id": "p2",
+          "sender": "Gateway",
+          "receiver": "Processor",
+          "interaction": "paymentResult"
+        }
+      ],
+      "references": [
+        {
+          "id": "authorize-ref",
+          "label": "AuthorizePayment",
+          "targetDiagramId": "authorize",
+          "lifelineIds": [
+            "Processor",
+            "Gateway"
+          ],
+          "participantBindings": {
+            "Authorizer": "Gateway",
+            "Service": "Processor"
+          },
+          "x": 45,
+          "y": 225,
+          "width": 780,
+          "height": 380
+        }
+      ]
+    },
+    "authorize": {
+      "diagramId": "authorize",
+      "title": "AuthorizePayment",
+      "lifelines": [
+        "Authorizer",
+        "Service"
+      ],
+      "messages": [
+        {
+          "id": "a1",
+          "sender": "Service",
+          "receiver": "Authorizer",
+          "interaction": "authorize"
+        },
+        {
+          "id": "a2",
+          "sender": "Authorizer",
+          "receiver": "Service",
+          "interaction": "approved"
+        }
+      ],
+      "fragments": [
+        {
+          "id": "auth-loop",
+          "type": "loop",
+          "messageIds": [
+            "a1",
+            "a2"
+          ],
+          "guard": "retry if needed"
+        }
+      ],
+      "references": [
+        {
+          "id": "bank-ref",
+          "label": "ContactBank",
+          "targetDiagramId": "bank",
+          "lifelineIds": [
+            "Authorizer",
+            "Service"
+          ],
+          "participantBindings": {
+            "Bank": "Authorizer",
+            "Client": "Service"
+          },
+          "x": 45,
+          "y": 255,
+          "width": 780,
+          "height": 280
+        }
+      ]
+    },
+    "bank": {
+      "diagramId": "bank",
+      "title": "ContactBank",
+      "lifelines": [
+        "Bank",
+        "Client"
+      ],
+      "messages": [
+        {
+          "id": "b1",
+          "sender": "Client",
+          "receiver": "Bank",
+          "interaction": "checkAuthorization"
+        },
+        {
+          "id": "b2",
+          "sender": "Bank",
+          "receiver": "Client",
+          "interaction": "authorizationResult"
+        }
+      ]
+    }
+  },
+  "title": "ProcessOrder",
+  "lifelines": [
+    {
+      "id": "Order",
+      "x": 100
+    },
+    {
+      "id": "Payment",
+      "x": 260
+    },
+    {
+      "id": "Bank",
+      "x": 420
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "interaction": "validateOrder",
+      "sender": "Order",
+      "receiver": "Payment",
+      "y": 152
+    },
+    {
+      "id": "m2",
+      "interaction": "checkBalance",
+      "sender": "Payment",
+      "receiver": "Bank",
+      "y": 230
+    },
+    {
+      "id": "m3",
+      "interaction": "checkLimit",
+      "sender": "Bank",
+      "receiver": "Payment",
+      "y": 290
+    },
+    {
+      "id": "m4",
+      "interaction": "validated",
+      "sender": "Payment",
+      "receiver": "Order",
+      "y": 376
+    }
+  ],
+  "fragments": [
+    {
+      "id": "order-alt",
+      "type": "alt",
+      "origin": "generated",
+      "x": 60,
+      "y": 88,
+      "width": 412,
+      "height": 312,
+      "messageIds": [
+        "m1",
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "interactions": [],
+      "operands": [
+        {
+          "guard": "valid",
+          "messageIds": [
+            "m1",
+            "m2",
+            "m3"
+          ]
+        },
+        {
+          "guard": "otherwise",
+          "messageIds": [
+            "m4"
+          ]
+        }
+      ],
+      "dividers": [
+        325
+      ]
+    },
+    {
+      "id": "order-par",
+      "parentId": "order-alt",
+      "parentFragmentId": "order-alt",
+      "type": "par",
+      "origin": "generated",
+      "x": 220,
+      "y": 180,
+      "width": 240,
+      "height": 134,
+      "messageIds": [
+        "m2",
+        "m3"
+      ],
+      "interactions": [],
+      "operands": [
+        {
+          "messageIds": [
+            "m2"
+          ]
+        },
+        {
+          "messageIds": [
+            "m3"
+          ]
+        }
+      ],
+      "dividers": [
+        249
+      ]
+    }
+  ],
+  "references": [
+    {
+      "id": "payment-ref",
+      "label": "ProcessPayment",
+      "targetDiagramId": "payment",
+      "participantBindings": {
+        "Processor": "Payment",
+        "Gateway": "Bank"
+      },
+      "x": 45,
+      "y": 435,
+      "width": 900,
+      "height": 620,
+      "lifelineIds": [
+        "Order",
+        "Payment",
+        "Bank"
+      ]
+    }
+  ],
+  "layoutMeta": {
+    "orderingMethod": "exhaustive",
+    "cost": {
+      "total": 10,
+      "fragmentWidth": 3,
+      "messageLength": 4,
+      "unwantedLifelines": 0
+    }
+  },
+  "navigation": {
+    "frames": {
+      "[[\"diagram\",\"hierarchy-order\"],[\"ref\",\"payment-ref\"]]": "compact",
+      "[[\"diagram\",\"hierarchy-order\"],[\"ref\",\"payment-ref\"],[\"ref\",\"authorize-ref\"]]": "compact"
+    },
+    "depth": null,
+    "viewport": {
+      "zoom": 1,
+      "panX": 0,
+      "panY": 0
+    },
+    "externalContext": true,
+    "localLayouts": {
+      "payment": {
+        "diagramId": "payment",
+        "title": "ProcessPayment",
+        "lifelines": [
+          {
+            "id": "Processor",
+            "x": 100
+          },
+          {
+            "id": "Gateway",
+            "x": 260
+          }
+        ],
+        "messages": [
+          {
+            "id": "p1",
+            "interaction": "requestPayment",
+            "sender": "Processor",
+            "receiver": "Gateway",
+            "y": 120
+          },
+          {
+            "id": "p2",
+            "interaction": "paymentResult",
+            "sender": "Gateway",
+            "receiver": "Processor",
+            "y": 180
+          }
+        ],
+        "fragments": [],
+        "references": [
+          {
+            "id": "authorize-ref",
+            "label": "AuthorizePayment",
+            "targetDiagramId": "authorize",
+            "participantBindings": {
+              "Authorizer": "Gateway",
+              "Service": "Processor"
+            },
+            "x": 45,
+            "y": 225,
+            "width": 780,
+            "height": 380,
+            "lifelineIds": [
+              "Processor",
+              "Gateway"
+            ]
+          }
+        ],
+        "layoutMeta": {
+          "orderingMethod": "exhaustive",
+          "cost": {
+            "total": 2,
+            "fragmentWidth": 0,
+            "messageLength": 2,
+            "unwantedLifelines": 0
+          }
+        }
+      },
+      "authorize": {
+        "diagramId": "authorize",
+        "title": "AuthorizePayment",
+        "lifelines": [
+          {
+            "id": "Authorizer",
+            "x": 100
+          },
+          {
+            "id": "Service",
+            "x": 260
+          }
+        ],
+        "messages": [
+          {
+            "id": "a1",
+            "interaction": "authorize",
+            "sender": "Service",
+            "receiver": "Authorizer",
+            "y": 152
+          },
+          {
+            "id": "a2",
+            "interaction": "approved",
+            "sender": "Authorizer",
+            "receiver": "Service",
+            "y": 212
+          }
+        ],
+        "fragments": [
+          {
+            "id": "auth-loop",
+            "type": "loop",
+            "origin": "generated",
+            "x": 60,
+            "y": 88,
+            "width": 240,
+            "height": 148,
+            "messageIds": [
+              "a1",
+              "a2"
+            ],
+            "interactions": [],
+            "guard": "retry if needed"
+          }
+        ],
+        "references": [
+          {
+            "id": "bank-ref",
+            "label": "ContactBank",
+            "targetDiagramId": "bank",
+            "participantBindings": {
+              "Bank": "Authorizer",
+              "Client": "Service"
+            },
+            "x": 45,
+            "y": 255,
+            "width": 780,
+            "height": 280,
+            "lifelineIds": [
+              "Authorizer",
+              "Service"
+            ]
+          }
+        ],
+        "layoutMeta": {
+          "orderingMethod": "exhaustive",
+          "cost": {
+            "total": 4,
+            "fragmentWidth": 1,
+            "messageLength": 2,
+            "unwantedLifelines": 0
+          }
+        }
+      },
+      "bank": {
+        "diagramId": "bank",
+        "title": "ContactBank",
+        "lifelines": [
+          {
+            "id": "Bank",
+            "x": 100
+          },
+          {
+            "id": "Client",
+            "x": 260
+          }
+        ],
+        "messages": [
+          {
+            "id": "b1",
+            "interaction": "checkAuthorization",
+            "sender": "Client",
+            "receiver": "Bank",
+            "y": 120
+          },
+          {
+            "id": "b2",
+            "interaction": "authorizationResult",
+            "sender": "Bank",
+            "receiver": "Client",
+            "y": 180
+          }
+        ],
+        "fragments": [],
+        "layoutMeta": {
+          "orderingMethod": "exhaustive",
+          "cost": {
+            "total": 2,
+            "fragmentWidth": 0,
+            "messageLength": 2,
+            "unwantedLifelines": 0
+          }
+        }
+      }
+    }
+  }
+}

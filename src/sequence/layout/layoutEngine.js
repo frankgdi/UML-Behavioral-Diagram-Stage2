@@ -140,7 +140,8 @@ export function computeInitialLayout(rawDiagram, userConfig = {}) {
   const lifelineIds = normalizedLifelines.map((l) => l.id);
 
   const rawMessages = Array.isArray(rawDiagram?.messages) ? rawDiagram.messages : [];
-  const rawFragments = Array.isArray(rawDiagram?.fragments) ? rawDiagram.fragments : [];
+  const rawFragments = Array.isArray(rawDiagram?.fragments) ? rawDiagram.fragments.map(f =>
+    !Object.hasOwn(f, 'parentId') && Object.hasOwn(f, 'parentFragmentId') ? { ...f, parentId: f.parentFragmentId } : f) : [];
 
   if (userConfig.startX === undefined && rawMessages.some((m) => m.type === "found" || (!m.sender && m.receiver))) {
     config.startX = Math.max(config.startX, 145);
@@ -397,7 +398,8 @@ export function computeInitialLayout(rawDiagram, userConfig = {}) {
 
     return {
       id: frag.id,
-      ...(Object.hasOwn(frag, "parentId") ? { parentId: frag.parentId } : {}),
+      ...(Object.hasOwn(frag, "parentId") ? { parentId: frag.parentId } : Object.hasOwn(frag, "parentFragmentId") ? { parentId: frag.parentFragmentId } : {}),
+      ...(Object.hasOwn(frag, "parentFragmentId") ? { parentFragmentId: frag.parentFragmentId } : {}),
       type: frag.type,
       origin: frag.origin || "generated",
       x: box.left,
@@ -516,13 +518,16 @@ export function computeInitialLayout(rawDiagram, userConfig = {}) {
         : lastMsgY + 34 + idx * 70;
     return {
       id: ref.id || `ref_${idx + 1}`,
-      label: ref.label || ref.target || "InteractionUse",
+      label: ref.label || ref.target || ref.targetDiagramId || "InteractionUse",
+      ...(ref.targetDiagramId !== undefined ? { targetDiagramId: ref.targetDiagramId } : {}),
+      ...(ref.parentFragmentId !== undefined ? { parentFragmentId: ref.parentFragmentId } : {}),
+      ...(ref.participantBindings !== undefined ? { participantBindings: JSON.parse(JSON.stringify(ref.participantBindings)) } : {}),
       x: Number.isFinite(ref.x) ? ref.x : Math.max(20, minX - config.fragmentPaddingX),
       y,
       width: Number.isFinite(ref.width)
         ? ref.width
         : Math.max(160, maxX - minX + config.fragmentPaddingX * 2),
-      height: Number.isFinite(ref.height) ? ref.height : 56,
+      height: Number.isFinite(ref.height) ? ref.height : ref.targetDiagramId ? 580 : 56,
       ...(Array.isArray(ref.lifelineIds) ? { lifelineIds: [...ref.lifelineIds] } : {}),
     };
   });
@@ -532,6 +537,7 @@ export function computeInitialLayout(rawDiagram, userConfig = {}) {
     ? rawDiagram.activations.map((a, idx) => ({
         id: a.id || `act_${idx + 1}`,
         lifeline: a.lifeline,
+        ...(a.parentFragmentId !== undefined ? { parentFragmentId: a.parentFragmentId } : {}),
         ...(a.startMessageId !== undefined ? { startMessageId: a.startMessageId } : {}),
         ...(a.endMessageId !== undefined ? { endMessageId: a.endMessageId } : {}),
         ...(Number.isFinite(a.startY) ? { startY: a.startY } : {}),
@@ -547,6 +553,7 @@ export function computeInitialLayout(rawDiagram, userConfig = {}) {
         return {
           id: n.id || `note_${idx + 1}`,
           text: n.text || "",
+          ...(n.parentFragmentId !== undefined ? { parentFragmentId: n.parentFragmentId } : {}),
           x: Number.isFinite(n.x)
             ? n.x
             : targetX !== undefined
@@ -566,6 +573,7 @@ export function computeInitialLayout(rawDiagram, userConfig = {}) {
 
   return {
     diagramId: rawDiagram?.diagramId || "untitled",
+    ...(rawDiagram?.interactionDefinitions ? { interactionDefinitions: JSON.parse(JSON.stringify(rawDiagram.interactionDefinitions)) } : {}),
     ...(rawDiagram?.meta !== undefined ? { meta: rawDiagram.meta } : {}),
     ...(rawDiagram?.title !== undefined ? { title: rawDiagram.title } : {}),
     ...(rawDiagram?.showFrame !== undefined ? { showFrame: rawDiagram.showFrame } : {}),

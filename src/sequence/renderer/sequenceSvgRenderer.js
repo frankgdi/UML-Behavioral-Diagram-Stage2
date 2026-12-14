@@ -23,6 +23,9 @@ import {
   estimateTextWidth,
 } from "./umlPrimitives.js";
 
+import { displayBox, effectiveMode, fitContent, fragmentHierarchy, framePath,
+  frameKey, rootPath, targetLayout, transformString, prepareNavigation, fragmentMessages } from "../editor/hierarchyState.js";
+
 export const DEFAULT_HEADER_HEIGHT = 36;
 export const DEFAULT_HEADER_MIN_WIDTH = 96;
 
@@ -151,6 +154,41 @@ export function renderSequenceModel(svg, model, options = {}) {
   const notes = Array.isArray(model?.notes) ? model.notes : [];
   const showFrame = model?.showFrame !== false;
   const title = model?.title || model?.diagramId || "SequenceDiagram";
+  const nav = options.navigation || model.navigation || (model.interactionDefinitions ? prepareNavigation(model).navigation : undefined);
+  const rootModel = options.rootModel || model;
+  const path = options.path || rootPath(model);
+  const level = options.level || 1;
+  const trail = options.trail || [model.diagramId];
+  const frameHandles = options.frameHandles || [];
+  const hierarchy = fragmentHierarchy(model);
+  const fragmentPath = chain => chain.reduce((p, f) => framePath(p, 'fragment', f.id), path);
+  const fragmentMode = (chain, i) => effectiveMode(nav, fragmentPath(chain.slice(0, i + 1)), level + i);
+  const compactTransform = frag => {
+    const box = displayBox(frag, 'compact');
+    return fitContent(frag, { x: box.x + 8, y: box.y + 24,
+      width: Math.max(1, box.width - 16), height: Math.max(1, box.height - 28) }, 0.5);
+  };
+  function presentation(chain) {
+    let opacity = 1, transforms = [];
+    for (let i = 0; i < chain.length; i++) {
+      const mode = fragmentMode(chain, i);
+      if (mode === 'hidden' || mode === 'collapsed') return null;
+      if (mode === 'faded') opacity *= 0.25;
+      if (mode === 'compact') transforms.push(transformString(compactTransform(chain[i])));
+    }
+    return { opacity, transform: transforms.join(' ') };
+  }
+  function applyPresentation(node, view) {
+    if (view.opacity !== 1) node.setAttribute('opacity', view.opacity);
+    if (view.transform) node.setAttribute('transform', view.transform);
+  }
+  function registerFrame(node, frame, kind, keyPath, mode, target = null) {
+    const border = node.children[0];
+    if (!border) return;
+    border.setAttribute('data-frame-key', frameKey(keyPath));
+    node.setAttribute('data-display-mode', mode);
+    frameHandles.push({ border, frame, kind, path: keyPath, mode, target, model });
+  }
 
   const headerWidths = new Map();
   const lifelineXById = new Map();
@@ -245,6 +283,7 @@ export function renderSequenceModel(svg, model, options = {}) {
     messages: new Map(),
     notes: new Map(),
     canvas: { width: maxX, height: maxY },
+    frameHandles,
   };
 
   // 1. Lifelines (behind activations, fragments, references, and messages)
@@ -277,6 +316,7 @@ export function renderSequenceModel(svg, model, options = {}) {
 
   // 2. Execution Specifications (Activation Bars)
   const activationLayer = createSvgElement(doc, "g", { class: "dsd-layer-activations" });
+  const compactActivationLayer = createSvgElement(doc, 'g', { class: 'dsd-layer-compact-activations' });
   const resolvedActivations = [];
   for (const act of activations) {
     const x = lifelineXById.get(act.lifeline);
@@ -301,7 +341,12 @@ export function renderSequenceModel(svg, model, options = {}) {
   }
   resolvedActivations.sort((a, b) => a.level - b.level);
   for (const item of resolvedActivations) {
-    drawActivation(activationLayer, item.act, item);
+    const a = item.act;
+    const chain = a.parentFragmentId ? hierarchy.chain(a.parentFragmentId) :
+      a.startMessageId && a.endMessageId ? hierarchy.messageChain(a.startMessageId)
+        .filter(f => hierarchy.messageChain(a.endMessageId).some(g => g.id === f.id)) : [];
+    const view = presentation(chain);
+    if (view) applyPresentation(drawActivation(view.transform ? compactActivationLayer : activationLayer, a, item), view);
   }
   svg.appendChild(activationLayer);
 
@@ -311,6 +356,11 @@ export function renderSequenceModel(svg, model, options = {}) {
     (a, b) => b.width * b.height - a.width * a.height
   );
   for (const frag of sortedFragments) {
+    const chain = hierarchy.chain(frag.id);
+    const view = presentation(chain.slice(0, -1));
+    if (!view) continue;
+    const mode = fragmentMode(chain, chain.length - 1);
+    const box = displayBox(frag, mode);
     const operator = SUPPORTED_FRAGMENT_OPERATORS.has(frag.type) ? frag.type : "opt";
     const isFilterFrag = operator === "ignore" || operator === "consider";
     const interactions = Array.isArray(frag.interactions) ? frag.interactions : [];
@@ -328,43 +378,116 @@ export function renderSequenceModel(svg, model, options = {}) {
       {
         ...frag,
         type: operator,
+        ...(mode === "collapsed" ? { label: operator, operatorLabel: operator } : {}),
         headerNote,
       },
       {
-        x: frag.x,
-        y: frag.y,
-        width: frag.width,
-        height: frag.height,
-        dividers,
-        guards,
+        ...box,
+        dividers: ['collapsed', 'hidden'].includes(mode) ? [] : dividers,
+        guards: ['collapsed', 'hidden'].includes(mode) ? [] : guards,
       },
-      { interactive }
+      { interactive: interactive && mode === 'expanded' && !view.transform }
     );
-    elements.fragments.set(frag.id, rendered);
+    applyPresentation(rendered.group, view);
+    if (['collapsed', 'hidden', 'compact'].includes(mode)) rendered.group.children[0].setAttribute('fill', PAPER);
+    if (mode === 'compact' || mode === 'faded') {
+      for (const child of Array.from(rendered.group.children).slice(2)) {
+        if (mode === 'compact') child.setAttribute('transform', transformString(compactTransform(frag)));
+        else child.setAttribute('opacity', 0.25);
+      }
+    }
+    if (mode === 'compact') {
+      const localLines = createSvgElement(doc, 'g', { transform: transformString(compactTransform(frag)), 'pointer-events': 'none' });
+      const participants = new Set(frag.lifelineIds || []);
+      for (const id of fragmentMessages(frag)) {
+        const msg = messageById.get(id);
+        if (msg) { participants.add(msg.sender); participants.add(msg.receiver); }
+      }
+      for (const ref of references) {
+        if (hierarchy.chain(ref.parentFragmentId).some(f => f.id === frag.id)) {
+          for (const id of ref.lifelineIds || []) participants.add(id);
+        }
+      }
+      for (const ll of lifelines) {
+        if (!participants.has(ll.id)) continue;
+        localLines.appendChild(createSvgElement(doc, 'line', { x1: ll.x, x2: ll.x, y1: frag.y + 24,
+          y2: frag.y + frag.height, stroke: '#777', 'stroke-dasharray': '5 4' }));
+      }
+      rendered.group.insertBefore(localLines, rendered.tagGroup);
+    }
+    registerFrame(rendered.group, frag, 'fragment', fragmentPath(chain), mode);
+    if (!view.transform && mode === 'expanded') elements.fragments.set(frag.id, rendered);
   }
   svg.appendChild(fragLayer);
+  svg.appendChild(compactActivationLayer);
 
   // 4. Interaction References (`ref` boxes mask lifelines behind)
   const refLayer = createSvgElement(doc, "g", { class: "dsd-layer-references" });
   for (const ref of references) {
-    const rendered = drawReference(
-      refLayer,
-      ref,
-      {
-        x: ref.x,
-        y: ref.y,
-        width: ref.width,
-        height: ref.height,
-      },
-      { interactive }
-    );
-    elements.references.set(ref.id, rendered);
+    const chain = hierarchy.chain(ref.parentFragmentId);
+    const view = presentation(chain);
+    if (!view) continue;
+    const keyPath = framePath(fragmentPath(chain), 'ref', ref.id);
+    const target = targetLayout(rootModel, nav, ref);
+    const mode = effectiveMode(nav, keyPath, level + chain.length, ref.targetDiagramId && !target ? 'collapsed' : 'expanded');
+    const box = displayBox(ref, mode);
+    const rendered = drawReference(refLayer, ref, box, { interactive: interactive && mode === 'expanded' && !view.transform });
+    applyPresentation(rendered.group, view);
+    // The reference body contains a border, tab, keyword and label, in that order.
+    registerFrame(rendered.bodyGroup, ref, 'ref', keyPath, mode, target);
+    rendered.group.setAttribute('data-display-mode', mode);
+    const label = rendered.bodyGroup.children[3];
+    if (target && mode !== 'collapsed') {
+      label.setAttribute('y', box.y + 16);
+      if (mode !== 'hidden') {
+        const local = createSvgElement(doc, 'svg', { class: 'dsd-nested-interaction',
+          x: box.x + 8, y: box.y + 25, width: Math.max(1, box.width - 16), height: Math.max(1, box.height - 30),
+          overflow: 'hidden' });
+        if (mode === 'faded') local.setAttribute('opacity', 0.25);
+        if (!trail.includes(target.diagramId) && trail.length < 40) {
+          // Reuse the same renderer, including its existing lifelines and message arrows.
+          const nested = renderSequenceModel(local, target, { interactive: false, navigation: nav,
+            path: keyPath, level: level + chain.length + 1, trail: [...trail, target.diagramId], frameHandles, rootModel });
+          const expandedScale = Math.min(1, Math.max(1, ref.width - 16) / nested.canvas.width, Math.max(1, ref.height - 30) / nested.canvas.height);
+          const maxScale = mode === 'compact' ? expandedScale * 0.5 : 1;
+          const w = Math.max(1, box.width - 16), h = Math.max(1, box.height - 30);
+          const fit = fitContent({ x: 0, y: 0, ...nested.canvas }, { x: 0, y: 0, width: w, height: h }, maxScale);
+          local.setAttribute('x', box.x + 8 + fit.x);
+          local.setAttribute('y', box.y + 25 + fit.y);
+          local.setAttribute('width', nested.canvas.width * fit.scale);
+          local.setAttribute('height', nested.canvas.height * fit.scale);
+          // Show supplied participant bindings on the actual local lifeline headers.
+          for (const [childId, parentId] of Object.entries(ref.participantBindings || {})) {
+            const ll = nested.lifelines.get(childId);
+            const parent = lifelines.find(l => l.id === parentId);
+            if (!ll || !parent) continue;
+            ll.group.setAttribute('data-parent-lifeline', parentId);
+            const tip = createSvgElement(doc, 'title');
+            tip.textContent = `${childId} → ${parent.label || parent.id}`;
+            ll.group.appendChild(tip);
+            // A small annotation keeps the supplied mapping visible even in exported SVG.
+            const annotation = createSvgElement(doc, 'text', { x: target.lifelines.find(l => l.id === childId).x,
+              y: target.showFrame === false ? 66 : 82, 'font-size': 9, 'text-anchor': 'middle', fill: '#475569' });
+            annotation.textContent = `Parent: ${parent.label || parent.id}`;
+            ll.group.appendChild(annotation);
+          }
+          rendered.group.appendChild(local);
+        } else {
+          const text = createSvgElement(doc, 'text', { x: box.x + 12, y: box.y + 36, 'font-size': 11 });
+          text.textContent = 'Recursive reference — open separately';
+          rendered.group.appendChild(text);
+        }
+      }
+    }
+    if (!view.transform && mode === 'expanded') elements.references.set(ref.id, rendered);
   }
   svg.appendChild(refLayer);
 
   // 5. Messages (all 8 UML 2.5.1 arrow types)
   const msgLayer = createSvgElement(doc, "g", { class: "dsd-layer-messages" });
   for (const msg of messages) {
+    const view = presentation(hierarchy.messageChain(msg.id));
+    if (!view) continue;
     const type = resolveMessageType(msg);
     let fromX;
     let toX;
@@ -397,20 +520,24 @@ export function renderSequenceModel(svg, model, options = {}) {
       targetHeaderWidth,
       interactive,
     });
-    elements.messages.set(msg.id, group);
+    applyPresentation(group, view);
+    if (!view.transform) elements.messages.set(msg.id, group);
   }
   svg.appendChild(msgLayer);
 
   // 6. UML Notes on top
   const noteLayer = createSvgElement(doc, "g", { class: "dsd-layer-notes" });
   for (const note of notes) {
+    const view = presentation(hierarchy.chain(note.parentFragmentId));
+    if (!view) continue;
     const group = drawNote(noteLayer, note, {
       x: note.x,
       y: note.y,
       width: note.width,
       height: note.height,
     });
-    elements.notes.set(note.id, group);
+    applyPresentation(group, view);
+    if (!view.transform) elements.notes.set(note.id, group);
   }
   svg.appendChild(noteLayer);
 

@@ -13,7 +13,9 @@
     "test:watch": "vitest",
     "verify": "node scripts/verify.mjs",
     "verify:core": "node scripts/verify.mjs --core",
-    "test:contract": "vitest run tests/verification"
+    "test:contract": "vitest run tests/verification",
+    "test:mutation": "node scripts/mutation-smoke.mjs",
+    "test:coverage": "vitest run --allowOnly=false --coverage --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reportsDirectory=verification-results/coverage"
   },
   "dependencies": {
     "jspdf": "^4.2.1",
@@ -25,6 +27,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "@vitest/coverage-v8": "^3.2.7",
     "playwright-core": "^1.66.0",
     "typescript": "^5.7.3",
     "vite": "^6.1.0",

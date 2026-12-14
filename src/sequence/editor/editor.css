@@ -353,3 +353,12 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* Hierarchical navigation: fixed viewport, model geometry is unchanged. */
+.sequence-workspace .sequence-canvas-area { overflow: hidden; min-width: 0; min-height: 0; }
+.sequence-workspace .sequence-canvas-host { width: 100%; height: 100%; min-height: 480px; overflow: hidden; }
+.sequence-workspace .dsd-svg-canvas { width: 100%; height: 100%; outline-offset: -2px; }
+.dsd-svg-canvas:focus-visible { outline: 2px solid #2563eb; }
+.dsd-menu-heading { font-size: 12px; font-weight: 700; padding: 8px 12px; color: #475569; }
+.dsd-context-menu-item:disabled { opacity: .45; cursor: not-allowed; }
+.dsd-nested-interaction { cursor: default; }

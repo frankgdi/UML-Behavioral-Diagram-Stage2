@@ -1,0 +1,221 @@
+{
+  "diagramId": "hierarchy-order",
+  "title": "ProcessOrder",
+  "lifelines": [
+    "Order",
+    "Payment",
+    "Bank"
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "sender": "Order",
+      "receiver": "Payment",
+      "interaction": "validateOrder"
+    },
+    {
+      "id": "m2",
+      "sender": "Payment",
+      "receiver": "Bank",
+      "interaction": "checkBalance"
+    },
+    {
+      "id": "m3",
+      "sender": "Bank",
+      "receiver": "Payment",
+      "interaction": "checkLimit"
+    },
+    {
+      "id": "m4",
+      "sender": "Payment",
+      "receiver": "Order",
+      "interaction": "validated"
+    }
+  ],
+  "fragments": [
+    {
+      "id": "order-alt",
+      "type": "alt",
+      "messageIds": [
+        "m1",
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "operands": [
+        {
+          "guard": "valid",
+          "messageIds": [
+            "m1",
+            "m2",
+            "m3"
+          ]
+        },
+        {
+          "guard": "otherwise",
+          "messageIds": [
+            "m4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "order-par",
+      "type": "par",
+      "parentFragmentId": "order-alt",
+      "messageIds": [
+        "m2",
+        "m3"
+      ],
+      "operands": [
+        {
+          "messageIds": [
+            "m2"
+          ]
+        },
+        {
+          "messageIds": [
+            "m3"
+          ]
+        }
+      ]
+    }
+  ],
+  "references": [
+    {
+      "id": "payment-ref",
+      "label": "ProcessPayment",
+      "targetDiagramId": "payment",
+      "lifelineIds": [
+        "Order",
+        "Payment",
+        "Bank"
+      ],
+      "participantBindings": {
+        "Processor": "Payment",
+        "Gateway": "Bank"
+      },
+      "y": 435,
+      "x": 45,
+      "width": 900,
+      "height": 620
+    }
+  ],
+  "interactionDefinitions": {
+    "payment": {
+      "diagramId": "payment",
+      "title": "ProcessPayment",
+      "lifelines": [
+        "Processor",
+        "Gateway"
+      ],
+      "messages": [
+        {
+          "id": "p1",
+          "sender": "Processor",
+          "receiver": "Gateway",
+          "interaction": "requestPayment"
+        },
+        {
+          "id": "p2",
+          "sender": "Gateway",
+          "receiver": "Processor",
+          "interaction": "paymentResult"
+        }
+      ],
+      "references": [
+        {
+          "id": "authorize-ref",
+          "label": "AuthorizePayment",
+          "targetDiagramId": "authorize",
+          "lifelineIds": [
+            "Processor",
+            "Gateway"
+          ],
+          "participantBindings": {
+            "Authorizer": "Gateway",
+            "Service": "Processor"
+          },
+          "x": 45,
+          "y": 225,
+          "width": 780,
+          "height": 380
+        }
+      ]
+    },
+    "authorize": {
+      "diagramId": "authorize",
+      "title": "AuthorizePayment",
+      "lifelines": [
+        "Authorizer",
+        "Service"
+      ],
+      "messages": [
+        {
+          "id": "a1",
+          "sender": "Service",
+          "receiver": "Authorizer",
+          "interaction": "authorize"
+        },
+        {
+          "id": "a2",
+          "sender": "Authorizer",
+          "receiver": "Service",
+          "interaction": "approved"
+        }
+      ],
+      "fragments": [
+        {
+          "id": "auth-loop",
+          "type": "loop",
+          "messageIds": [
+            "a1",
+            "a2"
+          ],
+          "guard": "retry if needed"
+        }
+      ],
+      "references": [
+        {
+          "id": "bank-ref",
+          "label": "ContactBank",
+          "targetDiagramId": "bank",
+          "lifelineIds": [
+            "Authorizer",
+            "Service"
+          ],
+          "participantBindings": {
+            "Bank": "Authorizer",
+            "Client": "Service"
+          },
+          "x": 45,
+          "y": 255,
+          "width": 780,
+          "height": 280
+        }
+      ]
+    },
+    "bank": {
+      "diagramId": "bank",
+      "title": "ContactBank",
+      "lifelines": [
+        "Bank",
+        "Client"
+      ],
+      "messages": [
+        {
+          "id": "b1",
+          "sender": "Client",
+          "receiver": "Bank",
+          "interaction": "checkAuthorization"
+        },
+        {
+          "id": "b2",
+          "sender": "Bank",
+          "receiver": "Client",
+          "interaction": "authorizationResult"
+        }
+      ]
+    }
+  }
+}

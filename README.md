@@ -17,7 +17,7 @@
    - 9 組內建範例（含 Group M 演算法基準、Group N UML 2.5 範例及 R&S 轉換範例）、LR/TB 雙向 Sugiyama 排版。
    - 支援 14 種 UML 元件（含 10 種偽狀態）、複合狀態、正交並行區域、右鍵收合／展開、右側 Inspector 屬性編輯與非阻斷 UML 2.5.1 即時診斷。
 2. **Sequence Diagram（Groups J&K 最新版 `ce23186`）**：
-   - 7 組內建範例（含 Auto-Ordering、UML 2.5.1 Full Showcase、Login & Retry、Six-Lifeline Editing Demo 及 3 組 `Pretty / ...` 範例）。
+   - 8 組內建範例（含 Hierarchical Order Navigation、Auto-Ordering、UML 2.5.1 Full Showcase、Login & Retry、Six-Lifeline Editing Demo 及 3 組 `Pretty / ...` 範例）。
    - 完整 UML 2.5.1 渲染（對齊老師指定 J 組 `29f137e` 實心／開口箭頭與 `25×10` 五角形標籤幾何、8 種訊息箭頭、Actor / 立體型別生命線、Activation、12 種 Combined Fragment、可拖曳 `6 4` 虛線 Operand 分隔線與 Guard、`Ref`、`encloseChildren` 巢狀框自動包覆與寬標題／文字零重疊排版），支援 Pretty Sequence JSON 匯入、直接滑鼠滾輪縮放（含空白處拖曳平移）與 `Fit to View`。
 3. **Activity Diagram（Groups Q&T 最新版 `3813259`）**：
    - 34 組內建範例（4 組圖資料＋30 組程序代數範例）與隨機圖產生器。
@@ -77,6 +77,7 @@ py scripts/run_checks.py
 
 ### GH Task 8 — Testing and Verification
 
+完整驗證包含 V8 覆蓋率、暫存副本故障注入與六套瀏覽器測試。可用 `npm run test:mutation` 或 `npm run test:coverage` 分別執行。
 所有原有測試都保留；新增跨編輯器比較契約與實際瀏覽器存檔、重開、Smart Open 驗證。
 `npm run verify` 完整執行並產生 JSON / Markdown 結果、各階段 log 與截圖；`npm run verify:core` 明確標記未執行的瀏覽器測試。
 環境設定、測試矩陣、已知限制與協作交接請見 [GH Task 8 驗證報告](docs/GH_TASK8_VERIFICATION.md)。
@@ -141,3 +142,7 @@ UML-Behavioral-Diagram-Stage2/
 ```
 
 詳細整合架構與尚未涵蓋之未來擴充項目請見 [INTEGRATION_REPORT.md](INTEGRATION_REPORT.md)。
+
+### Sequence — Hierarchical interaction navigation
+
+Choose **8. Hierarchical Order Navigation (ref, alt, par)** in Sequence Diagram. Click **Fit to View** to see the complete example. Right-click a frame boundary for Interaction Display (Collapse, Expand, Expand Compactly, Fade Contents, Hide Contents, Show Normally, Open in New Window). Wheel or Ctrl+Plus/Minus zooms; drag empty canvas to pan. Focus the canvas and press 1, 2 or 3 to choose hierarchy depth. Save to Browser / Save JSON / Smart Open preserve navigation settings and original geometry. Child windows support Show External Context. See [integration guide](docs/sequence-navigation/INTEGRATION_GUIDE.md) for verification, limitations and the exact file manifest.

@@ -136,9 +136,10 @@ with sync_playwright() as p:
 
     # 11. protected edit: deleting the entry node of a subactivity is rolled back
     ws.locator('#sample-select').select_option('subactivity-nested'); pg.wait_for_timeout(300)
-    pg.mouse.click(*node_center('A3')); pg.keyboard.press('Delete'); pg.wait_for_timeout(250)
+    pg.mouse.click(*node_center('A3')); pg.keyboard.press('Delete')
+    ws.locator('#toast').filter(has_text='Hierarchy protected').wait_for(timeout=3000)
     toast = ws.locator('#toast').inner_text()
-    check('graph edits that break a subactivity are rolled back with a message', ws.locator('#canvas .node-hit[data-id="A3"]').count() == 1 or 'Hierarchy' in toast, toast)
+    check('graph edits that break a subactivity are rolled back with a message', ws.locator('#canvas .node-hit[data-id="A3"]').count() == 1 and frames() == 3 and 'Hierarchy protected' in toast, toast)
 
     pg.screenshot(path=str(OUT / 'activity-subactivity.png'))
     for name in ['State Machine Diagram', 'Sequence Diagram']:
