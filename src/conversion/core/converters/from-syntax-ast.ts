@@ -1,3 +1,4 @@
+import { copyRegionAttribute } from "../shared/region";
 import { fragmentPayload } from "../shared/fragment";
 import type {
   ExpressionNode,
@@ -57,13 +58,7 @@ function toProcessNode(node: ExpressionNode): ProcessNode {
     case "Region":
       return {
         kind: "region",
-        attributes: node.attributes.map((attribute) => {
-          switch (attribute.kind) {
-            case "name": return { kind: "name" as const, value: attribute.value };
-            case "defer": return { kind: "defer" as const, events: attribute.events };
-            case "invariant": return { kind: "invariant" as const, condition: attribute.condition };
-          }
-        }),
+        attributes: node.attributes.map(copyRegionAttribute),
         expression: toProcessNode(node.expression),
       };
     case "Pseudostate":

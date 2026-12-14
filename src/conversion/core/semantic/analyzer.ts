@@ -1,3 +1,4 @@
+import { copyRegionAttribute } from "../shared/region";
 import { fragmentPayload } from "../shared/fragment";
 import type { ExpressionNode, ProgramNode } from "../language/ast";
 import type { Diagnostic } from "../shared/types";
@@ -379,16 +380,7 @@ export function analyzeProgram(program: ProgramNode): SemanticProgram {
       case "Region":
         return {
           kind: "region",
-          attributes: node.attributes.map((attribute) => {
-            switch (attribute.kind) {
-              case "name":
-                return { kind: "name" as const, value: attribute.value };
-              case "defer":
-                return { kind: "defer" as const, events: attribute.events };
-              case "invariant":
-                return { kind: "invariant" as const, condition: attribute.condition };
-            }
-          }),
+          attributes: node.attributes.map(copyRegionAttribute),
           expression: convertExpression(
             node.expression,
             equationName,

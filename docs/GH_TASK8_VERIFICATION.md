@@ -13,6 +13,8 @@ The separate earlier GH navigation implementation is not copied over the classro
 - The metrics and integration suites read one benchmark registry, with fresh copies per consumer. They independently check import correctness and optimized layout quality; these are not duplicate assertions.
 - The syntax and semantic adapters now share one typed fragment payload builder. The builder copies filter arrays so changes in one conversion cannot alter its sibling or the input AST.
 - PrettySD and the shared parser use one exact loop comparator. Previously PrettySD rounded 9007199254740993 down to 9007199254740992 and accepted reversed bounds. Seven generated cases check 63 ordered pairs around powers of two against an independent integer oracle. Four cases failed before the fix. These checks are included in the 42 below, not counted again.
+- Sequence layout and SVG rendering now use the same guard formatting and lifeline width rules. The original renderer exports remain available. Both region adapters reuse RegionAttributeData and copy deferred event lists rather than leaking mutable AST references.
+- A one-off comparison with e6ff148 found two groups of matching function bodies in src before these changes and none after. Scope: tracked JS/TS/JSX/TSX block-bodied functions printed with the TypeScript printer, comments removed, whitespace collapsed and at least 200 characters. This does not exclude shorter duplicates, renamed variables, or equivalent algorithms. The header width routines differed by a constant and were identified separately.
 - Native editor rules and parser expectations stay separate where behavior differs. No production algorithm was replaced by a test helper.
 
 ## One verification entry point
@@ -95,8 +97,8 @@ The evidence supports keeping the common parser's named equations and diagnostic
 ## Execution evidence (14 December 2026, after refactoring)
 
 Reference baseline: 551/551 Vitest cases (48 files), run from a separate classroom checkout.
-New automated contracts: 46 parser + 42 fragment/lexer + 31 native editor + 31 conversion + 8 runner policy = **158**.
-Full verification results: **709/709 Vitest cases (53 files)**, zero failed or skipped; TypeScript check and production build passed.
+New automated contracts: 46 parser + 42 fragment/lexer + 31 native editor + 31 conversion + 2 shared projection + 8 runner policy = **160**.
+Full verification results: **711/711 Vitest cases (54 files)**, zero failed or skipped; TypeScript check and production build passed.
 
 | Browser verification stage | Result |
 | --- | --- |
@@ -107,6 +109,6 @@ Full verification results: **709/709 Vitest cases (53 files)**, zero failed or s
 | New GH native round trip | PASS — all three editor tabs, browser reload/storage isolation and Smart Open |
 | Existing I&P Activity hierarchy | PASS — 23/23 individual checks |
 
-Eleven injected defects were detected. Eight target loss of four header fields, shared filter references, and three incorrect loop comparisons. The original three cover Activity JSON routed to Sequence, a single unsupported object flow silently accepted, and Sequence fragment loss on export. No original files were mutated. Vitest V8 coverage was 72.64% of lines and 84.15% of branches in the reported files. This excludes browser execution and is not a measure of UML semantic completeness. UI checks compare selected geometry, not pixel-perfect images.
+Eleven injected defects were detected. Eight target loss of four header fields, shared filter references, and three incorrect loop comparisons. The original three cover Activity JSON routed to Sequence, a single unsupported object flow silently accepted, and Sequence fragment loss on export. No original files were mutated. Vitest V8 coverage was 72.64% of lines and 84.44% of branches in the reported files. This excludes browser execution and is not a measure of UML semantic completeness. UI checks compare selected geometry, not pixel-perfect images.
 
 In the local Chromium run, all ten stages passed, including all six browser suites, on Linux, Node 24.24.0, Python 3.12.16, headless Chromium 158.0.8127.0. Actual generated summary data is in [GH_TASK8_RUN.json](GH_TASK8_RUN.json). Run the full command above to produce fresh evidence and screenshots in the local results directory.

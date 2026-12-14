@@ -6,7 +6,8 @@ import {
 } from "./nesting.js";
 import { DEFAULT_WEIGHTS, evaluateOrderingCost, extractFragmentLifelines } from "./cost.js";
 import { optimizeLifelineOrder } from "./ordering.js";
-import { estimateTextWidth, wrapTextLines } from "../renderer/umlPrimitives.js";
+import { computeLifelineHeaderWidth, formatMessageLabel } from "../renderer/labelMetrics.js";
+import { wrapTextLines } from "../renderer/umlPrimitives.js";
 
 export { DEFAULT_WEIGHTS, evaluateOrderingCost, optimizeLifelineOrder };
 
@@ -38,33 +39,12 @@ function normalizeLifelines(rawLifelines = []) {
 }
 
 
-function estimateLifelineHeaderWidth(ll) {
-  if (Number.isFinite(ll?.headerWidth) && ll.headerWidth > 0) {
-    return ll.headerWidth;
-  }
-  const displayName = ll?.label || ll?.name || ll?.id || "";
-  const nameW = estimateTextWidth(displayName, 13, true) + 28;
-  const stereoW =
-    ll?.role && ll.role !== "participant" && ll.role !== "actor"
-      ? estimateTextWidth(`«${ll.role}»`, 10.5, false) + 24
-      : 0;
-  return Math.max(96, nameW, stereoW);
-}
-
-function formatRawMessageLabel(msg) {
-  const base = (msg?.label && String(msg.label).trim()) || msg?.interaction || "";
-  const guard = msg?.guard && String(msg.guard).trim();
-  if (!guard) return base;
-  const bracketed = guard.startsWith("[") && guard.endsWith("]") ? guard : `[${guard}]`;
-  return base ? `${bracketed} ${base}` : bracketed;
-}
-
 function isSelfRawMessage(msg) {
   return msg?.type === "self" || Boolean(msg?.sender && msg.sender === msg.receiver);
 }
 
 function estimateMessageTopExtra(msg, xByLifelineId) {
-  const label = formatRawMessageLabel(msg);
+  const label = formatMessageLabel(msg);
   if (!label) return 0;
   if (isSelfRawMessage(msg)) {
     const lines = wrapTextLines(label, 34);
@@ -159,7 +139,7 @@ export function computeInitialLayout(rawDiagram, userConfig = {}) {
   let prevHalfW = 0;
   const lifelines = order.map((id, idx) => {
     const meta = lifelineById.get(id) || { id };
-    const halfW = estimateLifelineHeaderWidth(meta) / 2;
+    const halfW = computeLifelineHeaderWidth(meta) / 2;
     const x =
       idx === 0
         ? Math.max(config.startX, Math.ceil(halfW + 32))

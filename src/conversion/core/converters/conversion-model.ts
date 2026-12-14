@@ -19,11 +19,7 @@ export type ExtensionPayload =
   | { construct: "weak_sequence"; interactions: ProcessNode[] }
   | {
       construct: "region";
-      attributes: Array<
-        | { kind: "name"; value: string }
-        | { kind: "defer"; events: string[] }
-        | { kind: "invariant"; condition: string }
-      >;
+      attributes: RegionAttributeData[];
       expression: ProcessNode;
     }
   | { construct: "pseudostate"; pseudostateType: string; branches: ProcessNode[] }

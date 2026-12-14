@@ -21,11 +21,7 @@ export type SemanticExtensionPayload =
   | { construct: "weak_sequence"; interactions: SemanticExpr[] }
   | {
       construct: "region";
-      attributes: Array<
-        | { kind: "name"; value: string }
-        | { kind: "defer"; events: string[] }
-        | { kind: "invariant"; condition: string }
-      >;
+      attributes: RegionAttributeData[];
       expression: SemanticExpr;
     }
   | {
