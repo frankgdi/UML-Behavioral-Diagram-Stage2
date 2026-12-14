@@ -137,7 +137,8 @@ if (core || build.status !== 'passed') {
       const executablePath =
         engine === 'chromium'
           ? process.env.CHROME_PATH || (process.env.O3_BROWSER_CHANNEL ? '' : chromium.executablePath())
-          : engines[engine].executablePath();
+          // Python needs its paired WebKit build for protocol compatibility.
+          : engine === 'webkit' ? '' : engines[engine].executablePath();
       await run(
         pythonSuite,
         process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),

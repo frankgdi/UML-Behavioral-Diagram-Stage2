@@ -38,12 +38,12 @@ with sync_playwright() as p:
         return bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2
     def frame_top(hid):
         # a point on the frame stroke that is not covered by lane headers or nodes
-        pt = pg.evaluate('''hid => {
+        pt = pg.wait_for_function('''hid => {
           const r = document.querySelector(`.activity-workspace #canvas .hierarchy-hit[data-id="${hid}"]`).getBoundingClientRect();
           const cands = [];
-          for (let f = 0.1; f < 0.95; f += 0.05) cands.push([r.left + 6, r.top + r.height * f], [r.right - 6, r.top + r.height * f], [r.left + r.width * f, r.bottom - 6], [r.left + r.width * f, r.top + 6]);
+          for (const inset of [3, 1, 6, 0]) for (let f = 0.1; f < 0.95; f += 0.05) cands.push([r.left + inset, r.top + r.height * f], [r.right - inset, r.top + r.height * f], [r.left + r.width * f, r.bottom - inset], [r.left + r.width * f, r.top + inset]);
           for (const [x, y] of cands) { const el = document.elementFromPoint(x, y); const t = el && el.closest('[data-kind]'); if (t && t.dataset.kind === 'hierarchy' && t.dataset.id === hid) return [x, y]; }
-          return null; }''', hid)
+          return null; }''', arg=hid, timeout=5000).json_value()
         assert pt, 'no clickable point on frame ' + hid
         return pt[0], pt[1]
     def menu_items(): return ws.locator('.hierarchy-menu button').all_inner_texts()

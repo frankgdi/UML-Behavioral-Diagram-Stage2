@@ -1,5 +1,6 @@
 {
-  "startedAt": "2026-12-14T10:49:57.851Z",
+  "startedAt": "2026-12-14T11:07:02.933Z",
+  "engine": "chromium",
   "mode": "full",
   "stages": [
     {
@@ -8,7 +9,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 4875,
+      "durationMs": 5414,
       "log": "typecheck.log"
     },
     {
@@ -17,39 +18,39 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 5232,
+      "durationMs": 5247,
       "log": "vitest.log",
       "counts": {
-        "files": 51,
-        "total": 661,
-        "passed": 661,
+        "files": 53,
+        "total": 701,
+        "passed": 701,
         "failed": 0,
         "skipped": 0
       },
       "coverage": {
         "lines": {
-          "total": 19563,
-          "covered": 14313,
+          "total": 19991,
+          "covered": 14544,
           "skipped": 0,
-          "pct": 73.16
+          "pct": 72.75
         },
         "statements": {
-          "total": 19563,
-          "covered": 14313,
+          "total": 19991,
+          "covered": 14544,
           "skipped": 0,
-          "pct": 73.16
+          "pct": 72.75
         },
         "functions": {
-          "total": 943,
-          "covered": 660,
+          "total": 958,
+          "covered": 662,
           "skipped": 0,
-          "pct": 69.98
+          "pct": 69.1
         },
         "branches": {
-          "total": 6131,
-          "covered": 5127,
+          "total": 6268,
+          "covered": 5276,
           "skipped": 0,
-          "pct": 83.62
+          "pct": 84.17
         },
         "branchesTrue": {
           "total": 0,
@@ -65,7 +66,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 4220,
+      "durationMs": 4055,
       "log": "production-build.log"
     },
     {
@@ -74,7 +75,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 4896,
+      "durationMs": 5525,
       "log": "mutation-smoke.log"
     },
     {
@@ -83,7 +84,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 3054,
+      "durationMs": 2824,
       "log": "gh-native-roundtrip.log"
     },
     {
@@ -92,7 +93,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 2165,
+      "durationMs": 2221,
       "log": "o3-modification.log"
     },
     {
@@ -101,7 +102,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 1981,
+      "durationMs": 2002,
       "log": "rs-conversion.log"
     },
     {
@@ -110,7 +111,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 2321,
+      "durationMs": 2623,
       "log": "sequence-navigation.log"
     },
     {
@@ -119,7 +120,7 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 4749,
+      "durationMs": 2982,
       "log": "stage2-regression.log"
     },
     {
@@ -128,10 +129,10 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "durationMs": 7860,
+      "durationMs": 7895,
       "log": "ip-activity-hierarchy.log"
     }
   ],
-  "finishedAt": "2026-12-14T10:50:39.284Z",
+  "finishedAt": "2026-12-14T11:07:43.799Z",
   "success": true
 }

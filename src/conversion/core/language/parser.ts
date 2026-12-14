@@ -998,7 +998,7 @@ class Parser {
       return null;
     }
     const parts: string[][] = [[]];
-    const delimiters: TokenType[] = [];
+    const delimiters: (TokenType | "}")[] = [];
     while (!this.check(TOKEN_TYPES.eof) && !this.check(TOKEN_TYPES.newline)) {
       const { type, lexeme } = this.peek();
       if (type === TOKEN_TYPES.rightBracket && !delimiters.length) break;
@@ -1007,7 +1007,9 @@ class Parser {
       } else {
         if (type === TOKEN_TYPES.leftParen) delimiters.push(TOKEN_TYPES.rightParen);
         if (type === TOKEN_TYPES.leftBracket) delimiters.push(TOKEN_TYPES.rightBracket);
-        if ((type === TOKEN_TYPES.rightParen || type === TOKEN_TYPES.rightBracket) && delimiters.pop() !== type) {
+        if (lexeme === "{") delimiters.push("}");
+        if ((type === TOKEN_TYPES.rightParen || type === TOKEN_TYPES.rightBracket || lexeme === "}") &&
+            delimiters.pop() !== (lexeme === "}" ? "}" : type)) {
           this.report("PARSE_MISMATCHED_CONDITION_DELIMITER", `Mismatched delimiter in ${owner}[...].`, this.peek());
           return null;
         }

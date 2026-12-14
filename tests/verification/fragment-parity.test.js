@@ -6,6 +6,10 @@ import { conversionDocumentFromSyntaxAst } from '../../src/conversion/core/conve
 import { convertSource } from '../../src/conversion/core/application/workflow';
 
 const cases = [
+  ["opt[狀態 == 'a,b]']", { guard: "狀態 == 'a,b]'" }],
+  ['break[inSet(x, {a,b})]', { guard: 'inSet(x, {a,b})' }],
+  ['loop(*)', { bounds: '0,*' }],
+  ['consider[付款,取消]', { interactions: ['付款', '取消'] }],
   ['neg', { traceClassification: 'negative' }],
   ['assert[ready]', { guard: 'ready', traceClassification: 'asserted' }],
   ['opt[ready]', { guard: 'ready' }],
@@ -46,7 +50,7 @@ describe('Sequence fragment parity', () => {
       expect(result.output).toBeFalsy();
     }
   });
-  it.each(['opt[]', 'opt[a,b]', 'break', 'ignore[]', 'ignore[a,]', 'consider[a b]',
+  it.each(['opt[{a,b]', 'opt[x)]', 'loop(2,1)', 'ignore', 'opt[]', 'opt[a,b]', 'break', 'ignore[]', 'ignore[a,]', 'consider[a b]',
     'loop(3,1)', 'loop(*,2)', 'loop(-1)', 'loop(2,)', 'critical[x]', 'assert[x,y]'])(
     'both parsers reject malformed %s', header => {
       const expression = '(' + header + ': a . C)';
@@ -59,6 +63,15 @@ describe('Sequence fragment parity', () => {
     expect(result.ast.equations[0].expression).toMatchObject({
       operator: 'opt', guard: 'outer', expression: { operator: 'loop', bounds: '0,2', guard: 'inner' },
     });
+  });
+  it('uses Unicode identifiers without losing source offsets across CRLF', () => {
+    const source = '訂單 = 付款 . C\r\n確認 = (opt[已付]: 𐐀收據 . C)';
+    const { ast, diagnostics } = parseProgram(source);
+    expect(diagnostics).toEqual([]);
+    const node = ast.equations[1].expression;
+    expect(node.span.start.line).toBe(2);
+    expect(source.slice(node.span.start.offset, node.span.end.offset)).toBe('(opt[已付]: 𐐀收據 . C)');
+    expect(parse('(opt[已付]: 𐐀收據 . C)').guards).toEqual([node.guard]);
   });
   it('keeps existing non-header identifiers legal', () => {
     expect(parseProgram('loop = (opt . critical . C)').diagnostics).toEqual([]);

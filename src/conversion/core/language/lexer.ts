@@ -29,15 +29,9 @@ const KEYWORDS: Readonly<Record<string, TokenType>> = {
   smd: TOKEN_TYPES.smd,
 };
 
-function isIdentifierStart(character: string): boolean {
-  return /[A-Za-z_]/.test(character);
-}
-
-function isIdentifierPart(character: string): boolean {
-  return /[A-Za-z0-9_]/.test(character);
-}
-
 export function lex(source: string): LexResult {
+  // Same identifier alphabet as the native SD parser, including non-BMP letters.
+  const identifier = /[\p{L}_][\p{L}\p{N}_]*/uy;
   const tokens: Token[] = [];
   const diagnostics: LexResult["diagnostics"] = [];
   let offset = 0;
@@ -77,14 +71,13 @@ export function lex(source: string): LexResult {
       continue;
     }
 
-    if (isIdentifierStart(character)) {
+    identifier.lastIndex = offset;
+    const word = identifier.exec(source);
+    if (word) {
       const start = position();
-      const startOffset = offset;
-      while (offset < source.length && isIdentifierPart(source[offset])) {
-        offset += 1;
-        column += 1;
-      }
-      const lexeme = source.slice(startOffset, offset);
+      const lexeme = word[0];
+      offset += lexeme.length;
+      column += lexeme.length;
       const tokenType = Object.hasOwn(KEYWORDS, lexeme)
         ? KEYWORDS[lexeme]
         : TOKEN_TYPES.identifier;
@@ -107,23 +100,27 @@ export function lex(source: string): LexResult {
       continue;
     }
 
-    if (character === '"') {
+    if (character === '"' || character === "'") {
       const start = position();
       const startOffset = offset;
       offset += 1;
       column += 1;
       let escaped = false;
+      let closed = false;
       while (offset < source.length) {
         const current = source[offset];
         if (current === "\r" || current === "\n") break;
         offset += 1;
         column += 1;
-        if (current === '"' && !escaped) break;
+        if (current === character && !escaped) {
+          closed = true;
+          break;
+        }
         escaped = current === "\\" && !escaped;
         if (current !== "\\") escaped = false;
       }
       const lexeme = source.slice(startOffset, offset);
-      if (!lexeme.endsWith('"') || lexeme.length === 1) {
+      if (!closed) {
         diagnostics.push(
           syntaxDiagnostic(
             "LEX_UNTERMINATED_STRING",
@@ -132,7 +129,7 @@ export function lex(source: string): LexResult {
           ),
         );
       } else {
-        pushToken(TOKEN_TYPES.stringLiteral, lexeme, start);
+        pushToken(character === "'" ? TOKEN_TYPES.conditionSymbol : TOKEN_TYPES.stringLiteral, lexeme, start);
       }
       continue;
     }
@@ -166,6 +163,8 @@ export function lex(source: string): LexResult {
       ")": TOKEN_TYPES.rightParen,
       "[": TOKEN_TYPES.leftBracket,
       "]": TOKEN_TYPES.rightBracket,
+      "{": TOKEN_TYPES.conditionSymbol,
+      "}": TOKEN_TYPES.conditionSymbol,
       ";": TOKEN_TYPES.conditionSymbol,
     };
     const punctuationType = punctuation[character];

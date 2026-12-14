@@ -68,7 +68,7 @@ npm run verify:core
 
 # 完整驗證（需先安裝 Chromium 與 Python Playwright）
 npx playwright-core install chromium
-python -m pip install playwright
+python -m pip install playwright==1.62.0
 npm run verify
 
 # 原有 groupctl 工作樹檢核（共用 core runner）
@@ -80,6 +80,7 @@ py scripts/run_checks.py
 完整驗證包含 V8 覆蓋率、暫存副本故障注入與六套瀏覽器測試。可用 `npm run test:mutation` 或 `npm run test:coverage` 分別執行。
 所有原有測試都保留；新增跨編輯器比較契約與實際瀏覽器存檔、重開、Smart Open 驗證。
 `npm run verify` 完整執行並產生 JSON / Markdown 結果、各階段 log 與截圖；`npm run verify:core` 明確標記未執行的瀏覽器測試。
+GitHub Actions 分別跑 Chromium、Firefox 和 WebKit；本機預設 Chromium，PowerShell 可用 `$env:GH_BROWSER = "firefox"` 或 `"webkit"` 切換，先依報告安裝對應瀏覽器。
 環境設定、測試矩陣、已知限制與協作交接請見 [GH Task 8 驗證報告](docs/GH_TASK8_VERIFICATION.md)。
 
 ---

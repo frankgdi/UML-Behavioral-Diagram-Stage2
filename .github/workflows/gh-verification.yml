@@ -15,6 +15,7 @@ jobs:
         engine: [chromium, firefox, webkit]
     env:
       GH_BROWSER: ${{ matrix.engine }}
+      PLAYWRIGHT_SKIP_BROWSER_GC: '1'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -31,6 +32,8 @@ jobs:
       - run: npm ci
       - run: python -m pip install playwright==1.62.0
       - run: npx playwright-core install --with-deps ${{ matrix.engine }}
+      - if: matrix.engine == 'webkit'
+        run: python -m playwright install webkit
       - run: npm run verify
       - uses: actions/upload-artifact@v4
         if: always()
