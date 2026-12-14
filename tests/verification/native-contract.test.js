@@ -96,17 +96,19 @@ const sdInput = (graph) => ({
   })),
   fragments: [],
 });
+const byEdgeId = (a, b) => a[0].localeCompare(b[0]);
+const nodeGeometry = (d) => d.nodes.map((n) => [n.id, n.x, n.y, n.width, n.height]);
 const signature = (nodes, links, from, to) => ({
   ids: nodes.map((n) => n.id).sort(),
-  edges: links.map((e) => [e.id, e[from], e[to]]).sort((a, b) => a[0].localeCompare(b[0])),
+  edges: links.map((e) => [e.id, e[from], e[to]]).sort(byEdgeId),
 });
-const expected = (g) => ({ ids: [...g.nodes].sort(), edges: edges(g).map((e) => [e.id, e.s, e.t]) });
+const expected = (g) => ({ ids: [...g.nodes].sort(), edges: edges(g).map((e) => [e.id, e.s, e.t]).sort(byEdgeId) });
 const adapters = [
   {
     kind: 'state-machine',
     load: (g) => backend.computeLayout(backend.importExternalGraph(smInput(g))).document,
     semantic: (d) => signature(d.nodes, d.edges, 'source', 'target'),
-    geometry: (d) => d.nodes.map((n) => [n.id, n.x, n.y, n.width, n.height]),
+    geometry: nodeGeometry,
     edit: (d) => {
       const n = d.nodes.find((n) => n.id === 'A');
       return backend.moveNode(d, n.id, n.x + 35, n.y + 45);
@@ -123,7 +125,7 @@ const adapters = [
     kind: 'activity',
     load: (g) => AD.prepare(adInput(g)).doc,
     semantic: (d) => signature(d.nodes, d.edges, 'from', 'to'),
-    geometry: (d) => d.nodes.map((n) => [n.id, n.x, n.y, n.width, n.height]),
+    geometry: nodeGeometry,
     edit: (d) => {
       const n = d.nodes.find((n) => n.id === 'A');
       AD.moveNode(d, n.id, n.x + 35, n.y + 45);
@@ -165,6 +167,12 @@ describe.each(adapters)('native editor contract: $kind', (adapter) => {
       for (const value of row.slice(1)) expect(Number.isFinite(value)).toBe(true);
     adapter.assertNative(doc);
   });
+  it('retains a large chain through layout, edit and reload', () => {
+    const nodes = Array.from({ length: 128 }, (_, i) => i ? 'N' + i : 'A');
+    const arcs = nodes.slice(1).map((to, i) => [nodes[i], to]);
+    checkEdits({ name: 'large-chain', nodes, arcs }, 1);
+  }, 15000);
+
   function checkEdits(graph, rounds) {
     let doc = adapter.load(graph);
     const target = expected(graph);
@@ -268,5 +276,29 @@ describe('hierarchy contracts keep independent semantics', () => {
     ).toBe(false);
     const ad = adapters[1].load(graphs[0]);
     expect(AH.validate(ad, ['B', 'D'], 'B').ok).toBe(false);
+  });
+});
+
+it('keeps sparse sequence fragments aligned across 2048 messages', () => {
+  const input = sdInput({
+    name: 'sparse',
+    nodes: ['A', 'B'],
+    arcs: Array.from({ length: 2048 }, () => ['A', 'B']),
+  });
+  input.fragments = Array.from({ length: 256 }, (_, i) => ({
+    id: 'f' + i,
+    operator: 'opt',
+    parentId: null,
+    messageIds: ['e' + (8 * i + 3), 'e' + (8 * i + 4)],
+  }));
+  const { messages, fragments } = computeInitialLayout(input);
+  expect(messages).toHaveLength(2048);
+  expect(fragments).toHaveLength(256);
+  fragments.forEach(({ y, height }, i) => {
+    const start = 8 * i + 3;
+    expect(messages[start - 1].y).toBeLessThan(y);
+    expect(messages[start].y).toBeGreaterThan(y);
+    expect(messages[start + 1].y).toBeLessThan(y + height);
+    expect(messages[start + 2].y).toBeGreaterThan(y + height);
   });
 });

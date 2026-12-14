@@ -157,13 +157,18 @@ export function computeInitialLayout(rawDiagram, userConfig = {}) {
   const rawMessageById = new Map(rawMessages.map((m) => [m.id, m]));
   const { generatedEntries, parentOf } = buildFragmentContainmentTree(rawFragments);
 
+  // Invert memberships once, preserving fragment order for nested messages.
   const containingFragsByMsgId = new Map();
-  for (const msg of rawMessages) {
-    const set = new Set();
-    for (const entry of generatedEntries) {
-      if (entry.msgSet.has(msg.id)) set.add(entry.idx);
+  for (const { idx, msgSet } of generatedEntries) {
+    for (const id of msgSet) {
+      if (!rawMessageById.has(id)) continue;
+      let memberships = containingFragsByMsgId.get(id);
+      if (!memberships) {
+        memberships = new Set();
+        containingFragsByMsgId.set(id, memberships);
+      }
+      memberships.add(idx);
     }
-    containingFragsByMsgId.set(msg.id, set);
   }
 
   function computeOpeningTopSpace(openingIndices, firstMsgExtra) {

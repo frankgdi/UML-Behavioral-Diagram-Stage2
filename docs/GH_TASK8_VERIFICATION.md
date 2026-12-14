@@ -112,3 +112,11 @@ Full verification results: **711/711 Vitest cases (54 files)**, zero failed or s
 Eleven injected defects were detected. Eight target loss of four header fields, shared filter references, and three incorrect loop comparisons. The original three cover Activity JSON routed to Sequence, a single unsupported object flow silently accepted, and Sequence fragment loss on export. No original files were mutated. Vitest V8 coverage was 72.64% of lines and 84.44% of branches in the reported files. This excludes browser execution and is not a measure of UML semantic completeness. UI checks compare selected geometry, not pixel-perfect images.
 
 In the local Chromium run, all ten stages passed, including all six browser suites, on Linux, Node 24.24.0, Python 3.12.16, headless Chromium 158.0.8127.0. Actual generated summary data is in [GH_TASK8_RUN.json](GH_TASK8_RUN.json). Run the full command above to produce fresh evidence and screenshots in the local results directory.
+
+## Large diagram regression checks after 3e44004
+
+The local Windows run passed 715/715 Vitest cases in 54 files, TypeScript checking and the production build. Browser and mutation results above refer to the earlier run.
+
+Run the focused checks with `npm run test:contract`. Each native editor lays out, edits, saves and reloads a 128-vertex chain. Both sides of the endpoint comparison now sort by edge ID so e10 and e2 have consistent ordering. A separate sequence case checks the vertical boundaries of 256 fragments among 2,048 messages, including both adjacent messages outside each fragment.
+
+The sequence membership index visits each distinct message ID per generated fragment instead of scanning every fragment for every message. This change targets index construction only. These tests check correctness at scale and do not establish a rendering time limit.
