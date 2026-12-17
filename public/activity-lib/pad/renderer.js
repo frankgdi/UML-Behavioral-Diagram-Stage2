@@ -27,21 +27,20 @@
   function lightningPath(points, at) {
     for (let i = 0; i < points.length - 1; i++) {
       const [p, q] = [points[i], points[i + 1]];
-      const vertical = Math.abs(p[0] - q[0]) < 0.5;
-      const horizontal = Math.abs(p[1] - q[1]) < 0.5;
-      const within = (v, a, b) => v >= Math.min(a, b) - 0.5 && v <= Math.max(a, b) + 0.5;
-      if (vertical && Math.abs(at[0] - p[0]) < 0.5 && within(at[1], p[1], q[1])) {
-        const s = Math.sign(q[1] - p[1]) || 1;
-        const y = Math.min(Math.max(at[1], Math.min(p[1], q[1]) + 14), Math.max(p[1], q[1]) - 14);
-        const zig = [[p[0], y - 10 * s], [p[0] + 8, y + 1 * s], [p[0] - 8, y - 1 * s], [p[0], y + 10 * s]];
-        return pathData([...points.slice(0, i + 1), ...zig, ...points.slice(i + 1)]);
-      }
-      if (horizontal && Math.abs(at[1] - p[1]) < 0.5 && within(at[0], p[0], q[0])) {
-        const s = Math.sign(q[0] - p[0]) || 1;
-        const x = Math.min(Math.max(at[0], Math.min(p[0], q[0]) + 14), Math.max(p[0], q[0]) - 14);
-        const zig = [[x - 10 * s, p[1]], [x + 1 * s, p[1] - 8], [x - 1 * s, p[1] + 8], [x + 10 * s, p[1]]];
-        return pathData([...points.slice(0, i + 1), ...zig, ...points.slice(i + 1)]);
-      }
+      const dx = q[0] - p[0], dy = q[1] - p[1];
+      const len = Math.hypot(dx, dy);
+      if (!len) continue;
+      const ux = dx / len, uy = dy / len;
+      const x = at[0] - p[0], y = at[1] - p[1];
+      const pos = x * ux + y * uy;
+      if (Math.abs(x * uy - y * ux) > 0.001 || pos < -0.001 || pos > len + 0.001) continue;
+      const scale = Math.min(1, len / 20);
+      const center = Math.max(10 * scale, Math.min(pos, len - 10 * scale));
+      const zig = [[-10, 0], [1, -8], [-1, 8], [10, 0]].map(([u, v]) => [
+        p[0] + ux * (center + u * scale) - uy * v * scale,
+        p[1] + uy * (center + u * scale) + ux * v * scale,
+      ]);
+      return pathData([...points.slice(0, i + 1), ...zig, ...points.slice(i + 1)]);
     }
     return pathData(points);
   }

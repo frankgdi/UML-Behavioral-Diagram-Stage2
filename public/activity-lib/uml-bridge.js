@@ -170,6 +170,7 @@
       const b = regionBox(doc, r);
       if (!b) continue;
       model.regions.push({
+        ...(r.interruptTriggers ? { interruptTriggers: r.interruptTriggers.slice() } : {}),
         id: r.id, kind: r.kind === 'structured' ? 'structured' : 'interruptible', label: r.label || '',
         x: b.x, y: b.y, w: b.width, h: b.height, members: (r.members || []).slice(),
         pins: (r.pins || []).map(cleanPin),
@@ -191,6 +192,8 @@
         id: e.id, kind: ['object', 'interrupt', 'exception'].includes(e.kind) ? e.kind : 'control',
         source: e.from, target: e.to, points: pts.map(p => [p.x, p.y]),
       };
+      if (e.interruptRegionId) pe.interruptRegionId = e.interruptRegionId;
+      if (e.interruptTriggerId) pe.interruptTriggerId = e.interruptTriggerId;
       if (e.label) pe.guard = e.label;
       if (e.constraint) pe.constraint = e.constraint;
       if (e.name) pe.label = e.name;
@@ -346,6 +349,7 @@
 
     const regions = (model.regions || []).map(r => {
       const o = { id: r.id, kind: r.kind === 'structured' ? 'structured' : 'interruptible', members: (r.members || []).concat(r.children || []) };
+      if (r.interruptTriggers) o.interruptTriggers = r.interruptTriggers.slice();
       if (r.label) o.label = r.label;
       if (Array.isArray(r.pins) && r.pins.length) o.pins = r.pins.map(cleanPin);
       return o;
@@ -355,6 +359,8 @@
     const tmp = { nodes, regions };
     for (const e of model.edges) {
       const o = { id: e.id, from: e.source, to: e.target, kind: e.kind || 'control' };
+      if (e.interruptRegionId) o.interruptRegionId = e.interruptRegionId;
+      if (e.interruptTriggerId) o.interruptTriggerId = e.interruptTriggerId;
       if (e.guard) o.label = e.guard;
       if (e.constraint) o.constraint = e.constraint;
       if (e.label) o.name = e.label;
@@ -396,7 +402,23 @@
     const sem = AD.buildActivityDiagram(ast, context);
     const model = layout === 'structured' ? AD.layoutDiagram(sem) : sem;
     if (layout !== 'structured') for (const n of model.nodes) { delete n.x; delete n.y; }
-    return fromPadModel(model, { source: { processAlgebra: source, context: context || {} } });
+    return fromPadModel(model, { source: { processAlgebra: source, context: clone(context || {}) } });
+  }
+
+  function assignInterrupt(doc, regionId, triggerId, edgeId) {
+    const edge = doc.edges.find(e => e.id === edgeId);
+    if (!edge) throw Error('Unknown exit: ' + edgeId);
+    const record = { regionId, triggerId, edgeId, from: edge.from, to: edge.to };
+    const src = doc.meta?.source;
+    const records = (src?.context?.interruptExits || []).filter(r => r.triggerId !== triggerId);
+    records.push(record);
+    // Validate the saved projection before touching the live graph.
+    if (src?.processAlgebra) {
+      const context = { ...src.context, interruptExits: records };
+      AD.buildActivityDiagram(AD.parseProcessAlgebra(src.processAlgebra, context), context);
+    }
+    AD.interrupts.bindExit(doc, record);
+    if (src?.processAlgebra) src.context = { ...src.context, interruptExits: records };
   }
 
   /** Size of a note box. */
@@ -407,7 +429,7 @@
 
   return {
     padNode, symbolSize, extentBox, layoutMargin, regionBox, shapeById, pinPort, toPadModel, drawingMarkup, exportSVG,
-    isPadModel, fromPadModel, fromProcessAlgebra, noteSize, portFromPoint, cleanPin,
+    assignInterrupt, isPadModel, fromPadModel, fromProcessAlgebra, noteSize, portFromPoint, cleanPin,
     kinds: () => S.kinds(), examples: () => AD.examples || [], PrettyAD: AD, clone,
   };
 }));

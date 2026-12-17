@@ -537,6 +537,7 @@
       let region = null;
       if (interrupt) {
         region = this.addRegion('interruptible', '', [...body.nodes, ...accepts], [...body.regions]);
+        region.interruptTriggers = accepts.slice();
         regions.push(region.id);
       }
       let tail = null;
@@ -726,8 +727,54 @@
     }
   }
 
+  // Edges in the native model and editor have different endpoint names.
+  const startOf = edge => edge.from ?? edge.source;
+  const endOf = edge => edge.to ?? edge.target;
+  function exitsFor(model, region) {
+    const inside = new Set(region.members);
+    return model.edges.filter(e => inside.has(startOf(e)) && !inside.has(endOf(e)) &&
+      (e.kind === 'control' || (e.kind === 'interrupt' && e.interruptRegionId === region.id)));
+  }
+
+  function bindExit(model, record) {
+    const { regionId, triggerId, edgeId, from, to } = record;
+    const region = model.regions.find(r => r.id === regionId && r.kind === 'interruptible');
+    if (!region?.interruptTriggers?.includes(triggerId)) fail('Unknown interrupt trigger in ' + regionId);
+    const exits = exitsFor(model, region);
+    const previous = exits.find(e => e.interruptTriggerId === triggerId);
+    const next = exits.find(e => e.id === edgeId && startOf(e) === from && endOf(e) === to);
+    if (!previous || !next || (next !== previous && next.kind !== 'control')) {
+      fail('Invalid or occupied interrupt exit: ' + edgeId);
+    }
+    previous.kind = 'control';
+    delete previous.interruptRegionId;
+    delete previous.interruptTriggerId;
+    next.kind = 'interrupt';
+    next.interruptRegionId = regionId;
+    next.interruptTriggerId = triggerId;
+  }
+  AD.interrupts = { exitsFor, bindExit };
+
   function buildActivityDiagram(ast, context) {
-    return new Builder(context).finish(ast);
+    const model = new Builder(context).finish(ast);
+    for (const region of model.regions) {
+      for (const id of region.interruptTriggers || []) {
+        const edge = model.edges.find(e => e.source === id && e.kind === 'interrupt');
+        if (edge) {
+          edge.interruptRegionId = region.id;
+          edge.interruptTriggerId = id;
+        }
+      }
+    }
+    const records = context?.interruptExits ?? [];
+    if (!Array.isArray(records)) fail('interruptExits must be an array');
+    const seen = new Set();
+    for (const record of records) {
+      if (!record || seen.has(record.triggerId)) fail('Missing or duplicate interrupt binding');
+      seen.add(record.triggerId);
+      bindExit(model, record);
+    }
+    return model;
   }
 
   AD.BuildError = BuildError;

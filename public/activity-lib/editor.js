@@ -89,7 +89,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     const changeKind = window.umlGraphicalEditing?.classifyEdit(
       previous, state.doc, activityBehavior, activityLayout,
     );
-    if (state.doc.meta.source && (changeKind
+    if (!opts?.projectedBinding && state.doc.meta.source && (changeKind
       ? changeKind === 'behavior' || changeKind === 'mixed'
       : activityBehavior(previous) !== activityBehavior(state.doc))) {
       state.doc.meta.sourceStale = true;
@@ -839,9 +839,18 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     } else if (s.kind === 'region') {
       const r = M.regionById(doc, s.id);
       const used = doc.edges.filter(e => e.from === r.id || e.to === r.id).length;
+      const bindings = r.kind === 'interruptible' ? (r.interruptTriggers || []).map(trigger => {
+        const exits = UML.PrettyAD.interrupts.exitsFor(doc, r);
+        const active = exits.find(e => e.interruptTriggerId === trigger);
+        if (!active) return '';
+        const choices = exits.filter(e => e === active || e.kind === 'control').map(e =>
+          opt(e.id, e.id + ' · ' + shapeName(doc, e.from) + ' (' + e.from + ') → ' + shapeName(doc, e.to), active.id));
+        return `<div class="row"><label>中斷出口 · ${esc(shapeName(doc, trigger))}</label><select aria-label="中斷出口 ${esc(trigger)}" data-field="interruptExit" data-trigger="${esc(trigger)}">${choices.join('')}</select></div>`;
+      }).join('') : '';
       h = `<h2>區域 ${esc(r.id)}</h2>
         <div class="row"><label>類型</label><select data-field="kind">${opt('interruptible', '可中斷區域 Interruptible', r.kind)}${opt('structured', '結構化節點 «structured»', r.kind)}</select></div>
         <div class="row"><label>標籤</label><input type="text" data-field="label" value="${esc(r.label || '')}"></div>
+        ${bindings}
         <div class="row"><label>成員</label><span>${r.members.map(m => esc(shapeName(doc, m))).join('、') || '—'}</span></div>
         <p class="muted small">區域的大小會跟著成員節點自動調整。在節點的屬性中選擇「區域」即可加入或移出。${used ? `有 ${used} 條連線以此區域為端點。` : ''}</p>
         <div class="btn-row"><button class="danger" data-cmd="delete">刪除區域（保留節點）</button></div>`;
@@ -924,9 +933,20 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
       } else if (s.kind === 'note') {
         M.updateNote(doc, s.id, { [f]: val });
       } else if (s.kind === 'region') {
+        if (f === 'interruptExit') {
+          UML.assignInterrupt(doc, s.id, e.target.dataset.trigger, val);
+          commit(before, { projectedBinding: !!doc.meta.source?.processAlgebra });
+          fieldBefore = snapshot();
+          renderProps();
+          return;
+        }
         M.updateRegion(doc, s.id, { [f]: val });
       }
-    } catch (err) { toast(err.message, 5000); return; }
+    } catch (err) {
+      if (f === 'interruptExit') renderProps();
+      toast(err.message, 5000);
+      return;
+    }
     commit(before);
     fieldBefore = snapshot();
     if (['type', 'lane', 'region', 'pins', 'kind', 'orientation'].includes(f)) renderProps();
@@ -1174,9 +1194,19 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     }
     if (index != null) { sel.value = String(index); fillPA(UML.examples()[index]); }
     else if (!$('#pa-source').value) { sel.value = '0'; fillPA(UML.examples()[0]); }
+    const src = state.doc.meta.source;
+    sel.querySelector('option[value="current"]')?.remove();
+    if (src?.processAlgebra && !state.doc.meta.sourceStale) {
+      sel.add(new Option('目前活動圖（含中斷出口設定）', 'current'), 1);
+    }
     paDialog.showModal();
   }
-  $('#pa-example').addEventListener('change', e => { if (e.target.value !== '') fillPA(UML.examples()[+e.target.value]); });
+  $('#pa-example').addEventListener('change', e => {
+    if (e.target.value === 'current') {
+      const src = state.doc.meta.source;
+      fillPA({ pa: src.processAlgebra, context: src.context });
+    } else if (e.target.value !== '') fillPA(UML.examples()[+e.target.value]);
+  });
   /** Builds a document from process algebra; returns false (and shows why) on errors. */
   function loadProcessAlgebra(source, context, layout, name, loadOpts) {
     let input;
@@ -1204,7 +1234,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     if (!confirmDiscard()) return;
     const layout = ($('input[name=pa-layout]:checked') || {}).value || 'structured';
     const sel = $('#pa-example');
-    const name = sel.value !== '' ? 'pa-' + ST.safeName(UML.examples()[+sel.value].name).toLowerCase() : 'process-algebra';
+    const name = sel.value !== '' && sel.value !== 'current' ? 'pa-' + ST.safeName(UML.examples()[+sel.value].name).toLowerCase() : 'process-algebra';
     const res = loadProcessAlgebra($('#pa-source').value, context, layout, name);
     if (res.error) { $('#pa-error').textContent = res.error; return; }
     paDialog.close();

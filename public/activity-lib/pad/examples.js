@@ -66,6 +66,13 @@
     // ---- Notes ----
     { category: 'Annotations', name: 'Notes attached to actions', pa: 'i1 . i2 . C', context: { interactions: { i1: { label: 'Validate Input', note: 'Rejects empty fields and malformed e-mail addresses.' }, i2: 'Save Record' }, notes: [{ text: 'Data stored for 7 years', attachTo: 'i2' }] } },
 
+    { category: 'GHIP · Interrupts', name: 'Two exits, one interrupt',
+      pa: '([interrupt[i3: i4 . C]]: i1 . i1 . C) >> i5 . C',
+      context: {
+        interactions: { i1: 'Check', i3: 'Cancel', i4: 'Recover', i5: 'Finish' },
+        interruptExits: [{ regionId: 'r1', triggerId: 'n3', edgeId: 'e3', from: 'n2', to: 'n5' }]
+      } },
+
     // ---- Invalid input ----
     { category: 'Invalid input (expected errors)', name: 'T15 Unclosed fork', pa: 'fork(i1 . C, i2 . C', context: {} },
     { category: 'Invalid input (expected errors)', name: 'Mixed operators without parentheses', pa: 'i1 . C >> i2 . C alt i3 . C', context: {} },
