@@ -400,7 +400,7 @@ try {
         .map(script => '<script src="' + script.src + '"></script>').join('');
       const styles = [...document.querySelectorAll('link[rel="stylesheet"]')]
         .map(link => '<link rel="stylesheet" href="' + link.href + '">').join('');
-      frame.srcdoc = styles + document.querySelector('.activity-workspace').outerHTML + scripts
+      frame.srcdoc = styles + document.querySelector('.activity-workspace').outerHTML + '<script>window.UMLLayoutCore=parent.UMLLayoutCore; window.AFIActivityHierarchy=parent.AFIActivityHierarchy;</script>' + scripts
         + '<script>window.editor = mountActivityEditor(document.querySelector(".activity-workspace"));</script>';
       document.body.append(frame);
     });

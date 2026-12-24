@@ -110,8 +110,12 @@ export function ProcessInspector({ initialTarget, loadCurrent, onGenerated, libr
     const checked = check();
     if (!checked?.compatible || target === 'IOD') return;
     try {
+      // Checker definitions omit nested model records. Preserve local scopes in previews.
+      const context = contextText.trim() ? JSON.parse(contextText) : project?.context ?? {};
+      const checkedOptions = options();
       const conversion = generateProcessDiagram({
-        name: project?.name ?? 'Process', source, context: { ...(contextText.trim() ? JSON.parse(contextText) : project?.context ?? {}), ...options() },
+        name: project?.name ?? 'Process', source, context: { ...context, ...checkedOptions,
+          definitions: { ...checkedOptions.definitions, ...context.definitions } },
       }, kinds[target]);
       onGenerated(conversion);
     } catch (e) { setNotice(e instanceof Error ? e.message : String(e)); }

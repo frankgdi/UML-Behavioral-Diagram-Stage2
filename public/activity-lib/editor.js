@@ -560,9 +560,12 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
         state.drag = { type: 'note', id: t.id, dx: p.x - q.x, dy: p.y - q.y, start: p, moved: false, before: snapshot() };
         break;
       }
-      case 'region':
+      case 'region': {
         select('region', t.id);
+        const members = doc.nodes.filter(n => M.regionsOf(doc,n.id).includes(t.id));
+        state.drag = { type:'region', start:p, before:snapshot(), members:members.map(n => ({ id:n.id, x:n.x, y:n.y })) };
         break;
+      }
       case 'connector':
         state.drag = { type: 'connect', from: t.id, p };
         break;
@@ -614,6 +617,21 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
         }
         applyView();
         break;
+      case 'region': {
+        const dx = Math.round(p.x-d.start.x), dy = Math.round(p.y-d.start.y);
+        if (!d.moved && Math.hypot(dx,dy) < 3) return;
+        d.moved = true;
+        // Translate the whole protected set. A graphical move keeps lane assignments.
+        for (const pos of d.members) {
+          const node = M.nodeById(doc,pos.id);
+          node.x = pos.x + dx;
+          node.y = pos.y + dy;
+        }
+        for (const pos of d.members) M.updateEdgesForNode(doc,pos.id);
+        M.syncLanes(doc);
+        requestRender();
+        break;
+      }
       case 'node': {
         if (!d.moved && Math.hypot(p.x - d.start.x, p.y - d.start.y) < 3) return;
         d.moved = true;
@@ -693,6 +711,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
         if (d.moved) commit(d.before);
         break;
       }
+      case 'region':
       case 'note':
         if (d.moved) commit(d.before);
         break;
@@ -747,6 +766,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
 
   const onKeyDown = e => {
     if (!isActive() || destroyed || e.defaultPrevented || e.isComposing) return;
+    state.lastDown = null; // A keyboard operation ends any pending canvas double-click.
     if (HU.keyDown(e)) return;
     const target = e.target instanceof Element ? e.target : null;
     const typing = window.umlGraphicalEditing?.isEditableKeyboardTarget?.(target)
@@ -867,8 +887,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
         return `<div class="row"><label>${field === 'sourcePin' ? '起點 pin' : '終點 pin'}</label><select data-field="${field}">${opt('', '（節點外框）', e[field] || '')}${pins.map(p => opt(p.id, p.name || p.role || p.id, e[field] || '')).join('')}</select></div>`;
       };
       h = `<h2>連線 ${esc(e.id)}</h2>
-        <div class="row"><label>起點</label><span>${esc(shapeName(doc, e.from))}</span></div>
-        <div class="row"><label>終點</label><span>${esc(shapeName(doc, e.to))}</span></div>
+        ${['from','to'].map(k => `<div class="row"><label>${k === 'from' ? '起點' : '終點'}</label><select data-endpoint="${k}">${[...doc.nodes,...doc.regions].map(n=>opt(n.id,shapeName(doc,n.id),e[k])).join('')}</select></div>`).join('')}
         <div class="row"><label>類型</label><select data-field="kind">${EDGE_KIND_NAMES.map(([v, t]) => opt(v, t, e.kind || 'control')).join('')}</select></div>
         <div class="row"><label>Guard</label><input type="text" data-field="label" value="${esc(e.label || '')}" placeholder="例如 [approved]"></div>
         <div class="row"><label>限制</label><input type="text" data-field="constraint" value="${esc(e.constraint || '')}" placeholder="例如 {min = 1, max = 3}"></div>
@@ -927,6 +946,17 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
         return '<div class="row"><label>' + k + '</label>' + control + '</div>';
       };
       if (item) {
+        if (s.kind === 'node' && item.loop) {
+          const test = doc.edges.find(e=>e.id===item.loop.test);
+          if (test) {
+            const bounds = test.constraint?.match(/(?:min = (\d+), )?max = (\d+)/);
+            h += `<fieldset><legend>迴圈 Loop · ${item.loop.members.map(esc).join(', ')}</legend>
+              <label>Guard<input data-loop="guard" value="${esc((test.label || '').replace(/^\[|\]$/g,''))}"></label>
+              <label>Min<input type="number" min="0" data-loop="min" value="${bounds?.[1] || ''}"></label>
+              <label>Max<input type="number" min="0" data-loop="max" value="${bounds?.[2] || ''}"></label>
+              <button data-cmd="apply-loop">套用迴圈 Apply loop</button></fieldset>`;
+          }
+        }
         if (s.kind === 'lane') for (const parent of item.ancestors || []) {
           h += '<div class="row"><label>群組 ' + esc(parent.id) + '</label><input type="text" data-parent-id="' + esc(parent.id) + '" value="' + esc(parent.name) + '"></div>';
         }
@@ -942,7 +972,11 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
         h += '</details>';
       }
     }
-    box.innerHTML = h;
+    // Keyboard access to overlapping elements, including thin bars and edges.
+    const picker = ['node','edge','region','lane','note'].map(kind =>
+      '<optgroup label="' + kind + '">' + (doc[kind+'s'] || []).map(item =>
+        opt(kind+':'+item.id, item.id+' · '+(item.label || item.name || item.type || item.text || item.kind || ''), s && s.kind+':'+s.id)).join('') + '</optgroup>').join('');
+    box.innerHTML = '<select aria-label="選取模型元素" data-pick style="width:100%"><option value="">選取模型元素…</option>'+picker+'</select>'+h;
   }
 
   /** Refresh numeric fields (positions change while dragging) without rebuilding the panel. */
@@ -979,6 +1013,25 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     if (s.kind === 'region' && f === 'label') { M.updateRegion(state.doc, s.id, { label: e.target.value }); afterChange(); }
   });
   propsBox.addEventListener('change', e => {
+    if (e.target.hasAttribute('data-pick')) {
+      const value = e.target.value, split = value.indexOf(':');
+      if (split < 0) select(null);
+      else select(value.slice(0,split),value.slice(split+1));
+      render();
+      return;
+    }
+    const end = e.target.dataset.endpoint;
+    if (end && state.sel?.kind === 'edge') {
+      const doc = state.doc, edge = doc.edges.find(e=>e.id===state.sel.id);
+      if (edge.interruptTriggerId) { toast('請從中斷區域變更出口'); renderProps(); return; }
+      mutate(() => {
+        edge[end] = e.target.value;
+        delete edge[end==='from'?'sourcePin':'targetPin'];
+        M.resetEdge(doc,edge);
+      });
+      renderProps();
+      return;
+    }
     const parentId = e.target.dataset.parentId;
     if (parentId && state.sel?.kind === 'lane') {
       mutate(() => {
@@ -1001,6 +1054,12 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
       if (!value) delete obj[key];
       else if (['regionInterrupt','streaming','decisionInputFlow'].includes(key)) obj[key] = true;
       else obj[key] = /^[{[]/.test(value) ? JSON.parse(value) : value;
+      if (s.kind === 'node' && ['selection','parameter','actionKind','feature','association','rate','rateKind','streaming','units'].includes(key)) {
+        M.updateNodeOnly(state.doc,item.id,{type:item.type});
+      }
+      if (key === 'exception' && item.type === 'raise') {
+        for (const pin of item.pins || []) if (pin.role === 'value') pin.type = value;
+      }
       if (key === 'ref') obj.targetProcessId = opts.getLibrary?.()?.processes.find(p => p.name === value)?.id;
     } catch { toast('Invalid JSON'); renderProps(); return; }
     commit(before);
@@ -1027,6 +1086,11 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
       } else if (s.kind === 'edge') {
         const ed = doc.edges.find(x => x.id === s.id);
         if (val) ed[f] = val; else delete ed[f];
+        if (ed.kind === 'exception' && f === 'name') {
+          const owner = M.nodeById(doc,ed.to) || M.regionById(doc,ed.to);
+          const pin = owner?.pins?.find(p=>p.id===ed.targetPin && p.role==='exception');
+          if (pin) pin.type = val;
+        }
         if (f === 'sourcePin' || f === 'targetPin') M.resetEdge(doc, ed);
       } else if (s.kind === 'lane') {
         if (f === 'name') M.laneById(doc, s.id).name = val || '(unnamed)';
@@ -1059,6 +1123,22 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     if (HU.run(cmd, s.id)) return;
     const doc = state.doc;
     switch (cmd) {
+      case 'apply-loop': {
+        const loop = M.nodeById(doc,s.id).loop;
+        const edge = doc.edges.find(e=>e.id===loop.test);
+        const read = k => propsBox.querySelector('[data-loop="' + k + '"]').value.trim();
+        const guard = read('guard'), min = read('min'), max = read('max');
+        if (!guard || [min,max].some(v=>v && !/^\d+$/.test(v)) || (min && (!max || +min > +max))) {
+          toast('請確認條件與上下限'); return;
+        }
+        mutate(() => {
+          edge.label = '[' + guard + ']';
+          if (max) edge.constraint = '{' + (min ? 'min = '+min+', ' : '') + 'max = '+max+'}';
+          else delete edge.constraint;
+        });
+        renderProps();
+        break;
+      }
       case 'delete': deleteSelection(); break;
       case 'edit-interaction': {
         // Task 4: the host's shared interaction editor; the edit is one undo step.

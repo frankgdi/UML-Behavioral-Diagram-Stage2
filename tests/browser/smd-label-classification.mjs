@@ -77,7 +77,7 @@ try {
   assert.notEqual(afterStyle.meta.sourceStale, true, 'Changing font weight must keep the PA source usable.');
 
   await labelControls.getByRole('button', { name: /Format Label/ }).click();
-  await format.getByLabel(/自動（每個動作/).uncheck();
+  await format.getByLabel(/Automatic: one action per line/).uncheck();
   await format.getByLabel(/條件之後換行/).check();
   await format.getByRole('button', { name: '完成' }).click();
   const afterBreaks = await save();

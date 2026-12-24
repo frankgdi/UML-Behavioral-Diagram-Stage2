@@ -27,15 +27,45 @@ try {
   };
   await check('e3');
   const frame = ws.locator('#canvas .region-hit[data-id="r1"]');
-  const box = await frame.boundingBox();
-  await page.mouse.click(box.x + box.width / 3, box.y + 1);
+  const drag = async (x,y,dx,dy) => {
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x+dx,y+dy,{steps:8});
+    await page.mouse.up();
+  };
+  const reroute = async (active,delta) => {
+    const box = await frame.boundingBox();
+    await drag(box.x+box.width/3,box.y+1,delta,6);
+    await page.waitForFunction(x=>Math.abs(document.querySelector('.activity-workspace .region-hit').getBoundingClientRect().x-x)>2,box.x);
+    for (const id of ['e2','e3']) {
+      await ws.locator('[data-pick]').selectOption('edge:'+id);
+      const handle = ws.locator('.seg-handle[data-id="'+id+'"]').first();
+      const h = await handle.boundingBox();
+      const horizontal = await handle.evaluate(el=>el.classList.contains('h'));
+      const path = ws.locator('path.edge-hit[data-id="'+id+'"]');
+      const before = await path.getAttribute('d');
+      await drag(h.x+h.width/2,h.y+h.height/2,horizontal?0:delta,horizontal?delta:0);
+      await page.waitForFunction(({id,before})=>document.querySelector('.activity-workspace .edge-hit[data-id="'+id+'"]').getAttribute('d')!==before,{id,before});
+    }
+    await check(active);
+    const [svg] = await Promise.all([page.waitForEvent('download'),ws.locator('[data-action="export-svg"]').click()]);
+    const paths = String(await readFile(await svg.path())).match(/<path[^>]*data-kind="interrupt"[^>]*>/g);
+    assert.equal(paths.length,1);
+    assert.ok(paths[0].includes('data-edge="'+active+'"'));
+    assert.match(paths[0],/L[^L]+L[^L]+L[^L]+L/);
+  };
+  await reroute('e3',12);
+  await ws.locator('[data-pick]').selectOption('region:r1');
   await ws.locator('[data-field="interruptExit"]').selectOption('e2');
   await check('e2');
+  await reroute('e2',-9);
   const [download] = await Promise.all([page.waitForEvent('download'), ws.locator('[data-save-json]').click()]);
   const data = await readFile(await download.path());
   const saved = JSON.parse(data);
   assert.equal(saved.meta.source.context.interruptExits[0].edgeId, 'e2');
   assert.ok(!saved.meta.sourceStale);
+  for (const id of ['e2','e3']) assert.ok(saved.edges.find(e=>e.id===id).manual);
+  console.log('PASS both exit drags and boundary moves before and after reassignment');
   await ws.locator('#sample-select').selectOption({ label: 'Two exits, one interrupt' });
   await check('e3');
   await page.getByLabel('Open File (Smart)').setInputFiles({ name: 'interrupt.json', mimeType: 'application/json', buffer: data });

@@ -39,6 +39,12 @@
   const OBJECT_KINDS = ['object', 'centralBuffer', 'dataStore'];
   const CONTROL_KINDS = ['initial', 'activityFinal', 'flowFinal', 'connector', 'decision', 'merge', 'fork', 'join'];
   const DEFINABLE_KINDS = ['action', 'call', 'accept', 'acceptTime', 'send', 'object', 'centralBuffer', 'dataStore'];
+  const SPECIALIZED = new Set([
+    'read','write','add','remove','clear','createLink','destroyLink','readLink','clearLink',
+    'createObject','destroyObject','value','variable','readVariable','writeVariable',
+    'readStructuralFeature','writeStructuralFeature','addStructuralFeatureValue',
+    'removeStructuralFeatureValue','clearStructuralFeature','callOperation',
+  ]);
   const KIND_ALIASES = {
     buffer: 'centralBuffer', centralbuffer: 'centralBuffer', datastore: 'dataStore', timeEvent: 'acceptTime',
     time: 'acceptTime', signal: 'send', sendSignal: 'send', acceptEvent: 'accept', event: 'accept', callBehavior: 'call'
@@ -182,6 +188,7 @@
       if (uses.length > 1) fail('Duplicate interaction occurrence: ' + id);
       const use = uses[0];
       const d = { ...this.definition(id), ...use };
+      if (SPECIALIZED.has(d.kind)) { d.actionKind = d.kind; d.kind = 'action'; }
       let { kind, objectType } = this.resolveKind(id, d);
       if (forceKind === 'accept' && kind !== 'acceptTime') kind = 'accept';
       const pins = [];
@@ -452,7 +459,8 @@
       const cond = ast.cond ? stripBrackets(ast.cond) : 'repeat';
       let constraint;
       if (ast.max != null) constraint = ast.min != null ? `{min = ${ast.min}, max = ${ast.max}}` : `{max = ${ast.max}}`;
-      this.addEdge(decision.id, body.entry, { guard: `[${cond}]`, constraint });
+      const test = this.addEdge(decision.id, body.entry, { guard: `[${cond}]`, constraint });
+      decision.loop = { test:test.id, merge:merge.id, members:body.nodes.slice() };
       this.connect(body.exits.map((x) => ({ ...x, route: 'loopBack' })), merge.id);
       return {
         tree: { t: 'loop', merge: merge.id, decision: decision.id, body: body.tree },

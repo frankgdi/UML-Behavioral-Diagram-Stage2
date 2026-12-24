@@ -25,7 +25,7 @@ try {
   await page.goto('http://127.0.0.1:' + server.httpServer.address().port);
 
   const openInspector = async (p) => {
-    const inspector = p.locator('.process-inspector');
+    const inspector = p.locator('.process-inspector:has(#process-target-select)');
     if ((await inspector.getAttribute('open')) === null) await inspector.locator('summary').first().click();
     return inspector;
   };

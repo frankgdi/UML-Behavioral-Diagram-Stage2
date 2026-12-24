@@ -18,7 +18,7 @@ try {
   await page.getByRole('tab', { name: /^State Machine Diagram/ }).click();
   const example = JSON.parse(await readFile(new URL('../../fixtures/task-de/shared-destination.pa.json', import.meta.url)));
   const openInspector = async (p) => {
-    const inspector = p.locator('.process-inspector');
+    const inspector = p.locator('.process-inspector:has(#process-target-select)');
     if (!(await inspector.getAttribute('open') !== null)) await inspector.locator('summary').first().click();
     return inspector;
   };
@@ -104,6 +104,7 @@ try {
   await entryBindings.getByRole('button', { name: 'Bind connection point' }).click();
   const [subDownload] = await Promise.all([submachines.waitForEvent('download'), submachines.locator('.workspace-slot:not([hidden]) [data-save-json]').click()]);
   const subSaved = JSON.parse(await readFile(await subDownload.path(), 'utf8'));
+  assert.deepEqual(subSaved.meta.context.definitions.Shared.context, reference.context.definitions.Shared.context);
   assert.equal(subSaved.nodes.find(node => node.id === 'state:first').submachine.entryPointBindings.in, 'p5');
   assert.equal(subSaved.nodes.find(node => node.id === 'state:second').submachine.entryPointBindings.in, 'p2');
   const [definitionPage] = await Promise.all([submachines.context().waitForEvent('page'), submachines.getByRole('button', { name: 'Open submachine definition' }).click()]);

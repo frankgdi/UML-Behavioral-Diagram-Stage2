@@ -29,7 +29,7 @@
 
   const clone = o => JSON.parse(JSON.stringify(o));
   const isNum = v => typeof v === 'number' && Number.isFinite(v);
-  const UML_FIELDS = ['branchKind','weakSequence','combinedFork','interactionId','usageRecordId','conditionId','triggers','wrapper','operationRefId','signalRefId','targetProcessId','usageId','occurrence','objectId','memberships','dimensions','excluded','ref','operation','behavior','bindings','signal','payload','target','event','time','actionKind','feature','association','ends','parameter','parameterDirection','streaming','rate','units','rateKind','selection','decisionInput','state', 'keyword', 'joinSpec', 'orientation'];
+  const UML_FIELDS = ['loop','branchKind','weakSequence','combinedFork','interactionId','usageRecordId','conditionId','triggers','wrapper','operationRefId','signalRefId','targetProcessId','usageId','occurrence','objectId','memberships','dimensions','excluded','ref','operation','behavior','bindings','signal','payload','target','event','time','actionKind','feature','association','ends','parameter','parameterDirection','streaming','rate','units','rateKind','selection','decisionInput','state', 'keyword', 'joinSpec', 'orientation'];
 
   // ================================================================ sizes --
   /** PrettyAD node (centre coordinates) for a document node (top-left coordinates). */
@@ -454,6 +454,7 @@
       }
     }
     if (edits.length) src.context = { ...src.context, activityEdits: clone(edits) };
+    else if (src.context?.activityEdits) delete src.context.activityEdits;
     return true;
   }
 
@@ -474,7 +475,7 @@
     }
     // Keep the structured layout for property edits. A changed graph or
     // partition order instead needs new coordinates and routes.
-    if (context?.activityEdits?.some(e => e.create || e.remove || ['from','to','lane','order','members','type'].some(k => Object.hasOwn(e.values, k)))) {
+    if (context?.activityEdits?.some(e => e.create || e.remove || ['from','to','lane','order','members','type','selection','parameter','actionKind','feature','association','rate','rateKind','streaming','units','objectType','state','keyword','pins'].some(k => Object.hasOwn(e.values, k)))) {
       for (const item of [...doc.nodes, ...doc.notes, ...doc.lanes]) {
         for (const k of ['x','y','width','height']) delete item[k];
       }

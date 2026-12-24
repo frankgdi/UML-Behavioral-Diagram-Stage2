@@ -217,7 +217,7 @@
       shape: 'rect',
       measure: (n) => {
         const lines = n.lines || objectLines(n);
-        const kw = keyword ? [keyword] : [];
+        const kw = keywordsOf(n, keyword ? [keyword] : []);
         return {
           lines,
           w: Math.max(90, maxLineWidth(lines) + 26, maxLineWidth(kw, STYLE.keywordSize) + 26),
@@ -225,7 +225,7 @@
         };
       },
       draw: (n) => `<rect ${attrs({ x: n.x - n.w / 2, y: n.y - n.h / 2, width: n.w, height: n.h, ...outline })}/>` +
-        textBlock(n.x, n.y, n.lines, keyword ? [keyword] : [])
+        textBlock(n.x, n.y, n.lines, keywordsOf(n, keyword ? [keyword] : []))
     };
   }
   register('object', objectSymbol(''));
