@@ -1,3 +1,4 @@
+import { loadActivityEngine } from './activity/loadActivityEngine';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { convertDiagram, isConvertible, type ConvertibleDiagramKind, type DiagramConversion } from './conversion/convertDiagram';
 import { ProcessInspector } from './ui/ProcessInspector';
@@ -242,6 +243,9 @@ export function App({ preview = null }: { preview?: DiagramConversion | null } =
         return;
       }
       if (isProjectFile(parsed)) {
+        // Project preparation reads the mounted Activity editor synchronously.
+        await loadActivityEngine();
+        if (request !== openFileSequence.current) return;
         const prepared = prepare(parsed);
         if (!window.confirm(session.status === 'dirty'
           ? '視圖或暫存工作尚未儲存。開啟其他專案會取代目前內容。確定繼續？'

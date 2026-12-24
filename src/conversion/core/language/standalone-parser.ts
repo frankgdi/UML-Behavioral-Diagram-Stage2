@@ -19,6 +19,7 @@ export type StandaloneExpression =
   | { kind: "Raise"; name: string; span: SourceSpan };
 
 export type ActivityAttribute =
+  | { kind: "expansion"; mode: string; name: string }
   | { kind: "activityFinal" }
   | { kind: "swimlanes" | "inlane" | "notinlane"; group: string; names: string[]; object?: true }
   | { kind: "interrupt" | "accept" | "catch"; handlers: Array<{ event: string; body: StandaloneExpression }> };
@@ -58,8 +59,9 @@ abstract class StandaloneParser extends ExpressionParser<StandaloneExpression> {
 }
 
 class ActivityParser extends StandaloneParser {
-  constructor(source: string) {
+  constructor(source: string, projection = false) {
     super(source, "activity");
+    this.allowBareOperands = projection;
   }
 
   protected isIdentifier(token: Token): boolean {
@@ -107,6 +109,14 @@ class ActivityParser extends StandaloneParser {
   private parseAttribute(): ActivityAttribute | null {
     const start = this.advance();
     const kind = start.lexeme;
+    if (kind === "expansion") {
+      if (!this.expect(T.leftBracket, "PARSE_EXPECTED_LEFT_BRACKET", "Expected expansion mode.")) return null;
+      const mode = this.advance().lexeme;
+      if (!["parallel", "iterative", "stream"].includes(mode)) return this.report("PARSE_EXPANSION_MODE", "Unknown expansion mode.", start);
+      const name = this.match(T.comma) ? this.readQuotedName() : "";
+      if (name === null || !this.expect(T.rightBracket, "PARSE_EXPECTED_RIGHT_BRACKET", "Expected ']'.")) return null;
+      return { kind, mode, name };
+    }
     if (kind === "activityFinal") return { kind };
     if (kind === "swimlanes" || kind === "inlane" || kind === "notinlane") return this.parseLaneAttribute(kind, start);
     if (kind === "interrupt" || kind === "accept" || kind === "catch") return this.parseHandlerAttribute(kind, start);
@@ -204,7 +214,7 @@ class SequenceParser extends StandaloneParser {
   }
 }
 
-export function parseExpression(source: string, dialect: "activity" | "sequence") {
-  const parser = dialect === "activity" ? new ActivityParser(source) : new SequenceParser(source);
+export function parseExpression(source: string, dialect: "activity" | "sequence", projection = false) {
+  const parser = dialect === "activity" ? new ActivityParser(source, projection) : new SequenceParser(source);
   return parser.parse();
 }

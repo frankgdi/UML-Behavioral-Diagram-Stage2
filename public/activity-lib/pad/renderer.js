@@ -27,21 +27,20 @@
   function lightningPath(points, at) {
     for (let i = 0; i < points.length - 1; i++) {
       const [p, q] = [points[i], points[i + 1]];
-      const vertical = Math.abs(p[0] - q[0]) < 0.5;
-      const horizontal = Math.abs(p[1] - q[1]) < 0.5;
-      const within = (v, a, b) => v >= Math.min(a, b) - 0.5 && v <= Math.max(a, b) + 0.5;
-      if (vertical && Math.abs(at[0] - p[0]) < 0.5 && within(at[1], p[1], q[1])) {
-        const s = Math.sign(q[1] - p[1]) || 1;
-        const y = Math.min(Math.max(at[1], Math.min(p[1], q[1]) + 14), Math.max(p[1], q[1]) - 14);
-        const zig = [[p[0], y - 10 * s], [p[0] + 8, y + 1 * s], [p[0] - 8, y - 1 * s], [p[0], y + 10 * s]];
-        return pathData([...points.slice(0, i + 1), ...zig, ...points.slice(i + 1)]);
-      }
-      if (horizontal && Math.abs(at[1] - p[1]) < 0.5 && within(at[0], p[0], q[0])) {
-        const s = Math.sign(q[0] - p[0]) || 1;
-        const x = Math.min(Math.max(at[0], Math.min(p[0], q[0]) + 14), Math.max(p[0], q[0]) - 14);
-        const zig = [[x - 10 * s, p[1]], [x + 1 * s, p[1] - 8], [x - 1 * s, p[1] + 8], [x + 10 * s, p[1]]];
-        return pathData([...points.slice(0, i + 1), ...zig, ...points.slice(i + 1)]);
-      }
+      const dx = q[0] - p[0], dy = q[1] - p[1];
+      const len = Math.hypot(dx, dy);
+      if (!len) continue;
+      const ux = dx / len, uy = dy / len;
+      const x = at[0] - p[0], y = at[1] - p[1];
+      const pos = x * ux + y * uy;
+      if (Math.abs(x * uy - y * ux) > 0.001 || pos < -0.001 || pos > len + 0.001) continue;
+      const scale = Math.min(1, len / 20);
+      const center = Math.max(10 * scale, Math.min(pos, len - 10 * scale));
+      const zig = [[-10, 0], [1, -8], [-1, 8], [10, 0]].map(([u, v]) => [
+        p[0] + ux * (center + u * scale) - uy * v * scale,
+        p[1] + uy * (center + u * scale) + ux * v * scale,
+      ]);
+      return pathData([...points.slice(0, i + 1), ...zig, ...points.slice(i + 1)]);
     }
     return pathData(points);
   }
@@ -123,8 +122,17 @@
     parts.push(`<defs><marker ${attrs({ id: `${id}-arrow`, viewBox: '0 0 12 10', markerWidth: 12, markerHeight: 10, refX: 11, refY: 5, orient: 'auto', markerUnits: 'userSpaceOnUse' })}><path ${attrs({ d: 'M1 1L11 5L1 9', fill: 'none', stroke: STYLE.stroke, 'stroke-width': STYLE.strokeWidth, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })}/></marker></defs>`);
     parts.push(`<rect ${attrs({ x: 0, y: 0, width: W, height: H, fill: '#fff' })}/>`);
 
+    if (m.activityFrame) parts.push('<rect ' + attrs({ ...m.activityFrame, ...line, 'data-activity-frame':'true' }) + '/>');
     // partitions (swimlanes)
     parts.push('<g data-layer="partitions">');
+    for (let i = 0; i < m.partitions.length;) {
+      const p = m.partitions[i++];
+      if (!p.parentId) continue;
+      let width = p.w;
+      while (i < m.partitions.length && m.partitions[i].parentId === p.parentId) width += m.partitions[i++].w;
+      parts.push('<rect ' + attrs({ x:p.x, y:p.y-24, width, height:24, ...line, 'data-parent':p.parentId }) + '/>' +
+        text(p.x + width/2, p.y-12, p.parentLabel || p.parentId, { bold:true }));
+    }
     for (const p of m.partitions) {
       parts.push(`<g ${attrs({ 'data-partition': p.id })}><rect ${attrs({ x: p.x, y: p.y, width: p.w, height: p.h, fill: 'none', stroke: STYLE.stroke, 'stroke-width': STYLE.strokeWidth })}/>` +
         `<path ${attrs({ d: `M${fmt(p.x)} ${fmt(p.y + p.headerH)}H${fmt(p.x + p.w)}`, ...line })}/>` +
@@ -137,10 +145,20 @@
     for (const r of m.regions) {
       const dash = r.kind === 'interruptible' ? '8 5' : '5 4';
       let out = `<rect ${attrs({ x: r.x, y: r.y, width: r.w, height: r.h, rx: 14, ry: 14, fill: 'none', stroke: STYLE.stroke, 'stroke-width': STYLE.strokeWidth, 'stroke-dasharray': dash })}/>`;
-      if (r.label) out += text(r.x + 12, r.y + 13, r.label, { size: STYLE.keywordSize, anchor: 'start' });
+      if (r.regionInterrupt) {
+        const x = r.x + r.w, y = r.y + r.h / 2;
+        out += '<path ' + attrs({ ...line, 'data-region-interrupt': r.id, d: 'M' + (x + 4) + ' ' + (y - 13) + 'l-9 14 10 -2 -9 14' }) + '/>';
+      }
+      const heading = [r.structuredKind && '«' + r.structuredKind + '»', r.mode && '«' + r.mode + '»', r.label].filter(Boolean).join(' ');
+      if (heading) out += text(r.x + 12, r.y + 13, heading, { size: STYLE.keywordSize, anchor: 'start' });
       const owner = { x: r.x + r.w / 2, y: r.y + r.h / 2, w: r.w, h: r.h };
       for (const pin of r.pins || []) {
         const g = pinGeometry(owner, pin);
+        if (r.mode) {
+          for (let i = -2; i < 2; i++) out += '<rect ' + attrs({ x: g.cx + 10*i, y: g.cy - 5, width: 10, height: 10, ...outline, 'data-expansion': pin.id }) + '/>';
+          out += text(g.cx, g.cy - 13, pin.name || pin.collection || '', { size: STYLE.keywordSize });
+          continue;
+        }
         out += `<rect ${attrs({ x: g.cx - 5, y: g.cy - 5, width: 10, height: 10, ...outline, 'data-pin': pin.id, 'data-pin-role': pin.role || pin.dir })}/>`;
       }
       parts.push(`<g ${attrs({ 'data-region': r.id, 'data-region-kind': r.kind })}>${out}</g>`);
@@ -159,7 +177,10 @@
 
     // nodes and pins
     parts.push('<g data-layer="nodes">');
-    for (const n of m.nodes) parts.push(drawNode(n));
+    for (const n of m.nodes) {
+      parts.push(drawNode(n));
+      if (n.decisionInput) parts.push(text(n.x + n.w / 2 + 6, n.y, '«decisionInput» ' + n.decisionInput, { anchor: 'start', halo: true }));
+    }
     parts.push('</g>');
 
     // notes with dashed anchors

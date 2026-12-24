@@ -80,7 +80,7 @@ export abstract class ExpressionParser<Node extends { kind: string; span: Source
     if (operator.type === T.alt && this.check(T.leftBracket)) {
       const parts = this.readConditions("alt", "list");
       if (!parts) return null;
-      if (parts.length !== 2) {
+      if (parts.length !== 2 && !this.allowBareOperands) {
         return this.report("PARSE_GUARDED_ALTERNATIVE_ARITY", "A guarded alternative requires exactly two guards.", operator);
       }
       guards = parts;
@@ -92,7 +92,7 @@ export abstract class ExpressionParser<Node extends { kind: string; span: Source
       if (!branch) return null;
       branches.push(branch);
       if (operator.type === T.alt && this.check(T.alt) &&
-          (this.peek(1).type === T.leftBracket || guards)) {
+          (this.peek(1).type === T.leftBracket || (guards && !this.allowBareOperands))) {
         return this.report("PARSE_GUARDED_ALTERNATIVE_ARITY", "Group a guarded alternative with parentheses before adding another 'alt' branch.");
       }
     } while (this.match(operator.type));
@@ -106,9 +106,12 @@ export abstract class ExpressionParser<Node extends { kind: string; span: Source
       return this.common({ kind: "ContinuationChain", elements: branches, span });
     }
     if (operator.type === T.par) return this.common({ kind: "Parallel", branches, span });
+    if (guards && guards.length !== branches.length) return this.report("PARSE_GUARDED_ALTERNATIVE_ARITY", "Expected one guard per alternative.", operator);
     const guarded = guards ? this.guardBranches(branches, guards, operator) : branches;
     return guarded && this.common({ kind: "Alternative", branches: guarded, ...(guards && { guards }), span });
   }
+
+  protected allowBareOperands = false;
 
   private parseSequence(): Node | null {
     const first = this.parseWeakSequence();
@@ -117,7 +120,7 @@ export abstract class ExpressionParser<Node extends { kind: string; span: Source
     const connectors: NonNullable<SequenceNode["connectors"]> = [];
     let operand = first;
     while (this.check(T.dot) || this.check(T.strict)) {
-      if (this.dialect !== "program" && operand.kind !== "Interaction" && operand.kind !== "WeakSequence") {
+      if (!this.allowBareOperands && this.dialect !== "program" && operand.kind !== "Interaction" && operand.kind !== "WeakSequence") {
         return this.report("PARSE_EXPECTED_PREFIX_INTERACTION", "Expected an interaction before the prefix operator.");
       }
       const operator = this.advance();
@@ -128,7 +131,7 @@ export abstract class ExpressionParser<Node extends { kind: string; span: Source
       elements.push(next);
       operand = next;
     }
-    if (this.dialect !== "program" && (operand.kind === "Interaction" || operand.kind === "WeakSequence")) {
+    if (!this.allowBareOperands && this.dialect !== "program" && (operand.kind === "Interaction" || operand.kind === "WeakSequence")) {
       return this.report("PARSE_EXPECTED_PREFIX_CONNECTOR", "Expected '.' or 'strict' after the interaction.");
     }
     if (!connectors.length) return first;
@@ -138,7 +141,7 @@ export abstract class ExpressionParser<Node extends { kind: string; span: Source
   private parseWeakSequence(): Node | null {
     const first = this.parsePrimary();
     if (!first || !this.check(T.seq)) return first;
-    if (this.dialect === "activity") {
+    if (this.dialect === "activity" && !this.allowBareOperands) {
       return this.report("PARSE_UNSUPPORTED_WEAK_SEQUENCE", "Weak sequencing 'seq' is not part of activity diagrams.");
     }
     const isInteraction = (node: Node): node is Node & WeakSequenceNode["interactions"][number] =>

@@ -15,6 +15,7 @@ type ActivityView = Extract<Working, { kind: 'activity' }>;
 
 export interface ActivityEditorOptions {
   frame?: ReturnType<typeof import('../shared/namedViews/framing').createCanvasFraming>;
+  getLibrary?: () => import("../shared/libraries/model").Library | undefined;
   onNewDocument?: () => void;
   isActive?: () => boolean;
   /** Edit a node in the shared interaction editor (Task 4); adds "Edit Interaction" to the node panel. */

@@ -282,9 +282,50 @@
     return AL.edgePolyline(Object.assign({}, edge, { sourcePort: sp, targetPort: tp }), s, t);
   }
   /** PrettyAD Diagram Model of the document (what the canvas and the export draw). */
+  // A folded frame is a view of its members. Never mutate the saved edges.
+  function foldRegions(doc) {
+    const folded = (doc.regions || []).filter(r => r.collapsed);
+    if (!folded.length) return doc;
+    const hidden = new Map();
+    const boxes = new Map();
+    for (const region of folded) {
+      const box = UML.regionBox(doc, region);
+      if (!box) continue;
+      boxes.set(region.id, box);
+      const members = new Set(region.members);
+      for (const id of members) {
+        hidden.set(id, region.id);
+        for (const child of regionById(doc,id)?.members || []) members.add(child);
+      }
+    }
+    const owner = id => {
+      const seen = new Set();
+      while (hidden.has(id) && !seen.has(id)) { seen.add(id); id = hidden.get(id); }
+      return id;
+    };
+    const shown = { ...doc,
+      nodes: doc.nodes.filter(n => !hidden.has(n.id)),
+      regions: doc.regions.filter(r => !hidden.has(r.id)).map(r => boxes.has(r.id)
+        ? { ...r, foldedBox:boxes.get(r.id), label:'[+] ' + (r.label || r.id) } : r),
+      notes: (doc.notes || []).filter(n => !hidden.has(n.attachTo)),
+      edges: [],
+    };
+    for (const edge of doc.edges) {
+      if (!hidden.has(edge.from) && !hidden.has(edge.to)) { shown.edges.push(edge); continue; }
+      const from = owner(edge.from), to = owner(edge.to);
+      if (from === to) continue;
+      const copy = { ...edge, from, to, manual:false, waypoints:[] };
+      delete copy.sourcePort; delete copy.targetPort;
+      routeEdge(shown, copy);
+      shown.edges.push(copy);
+    }
+    return shown;
+  }
+
   function toDrawing(doc, opts) {
     syncLanes(doc);
-    return UML.toPadModel(doc, e => edgePoints(doc, e), opts);
+    const shown = foldRegions(doc);
+    return UML.toPadModel(shown, e => edgePoints(shown, e), opts);
   }
 
   // ===================================================== load / save ------
@@ -316,6 +357,16 @@
     } else {
       mode = 'auto';
       smartLayout(doc, layoutOptions);
+    }
+    const parameters = doc.nodes.filter(n => n.parameter && n.type === 'object');
+    if (parameters.length) {
+      const body = doc.nodes.filter(n => !n.parameter);
+      const left = Math.min(0, ...body.map(n => n.x - 24));
+      const right = Math.max(120, ...body.map(n => n.x + n.width + 24));
+      for (const n of parameters) {
+        const x = (n.parameterDirection === 'out' ? right : left) - n.width/2;
+        if (n.x !== x) { n.x = x; updateEdgesForNode(doc, n.id); }
+      }
     }
     if (mode === 'restored') doc.meta.layoutState = doc.meta.layoutState || 'restored';
     if (doc.meta.importWarnings) { warnings.push(...doc.meta.importWarnings); delete doc.meta.importWarnings; }
@@ -869,7 +920,7 @@
   function deleteNote(doc, id) { doc.notes = (doc.notes || []).filter(q => q.id !== id); }
 
   return {
-    FORMAT, VERSION, EDGE_KINDS, REGION_KINDS, normalize, isImplicit, shapeById, regionById, noteById, regionsOf, toDrawing,
+    FORMAT, VERSION, EDGE_KINDS, REGION_KINDS, normalize, isImplicit, shapeById, regionById, noteById, regionsOf, foldRegions, toDrawing,
     smartLayout, placeNotes, setPins, addRegion, updateRegion, setNodeRegion, deleteRegion, removeNodes,
     addNote, moveNote, updateNote, deleteNote, contentRight, hasLayout, prepare, autoLayout, serialize, syncLanes, sortedLanes,
     contentHeight, laneById, nodeById, laneAtX, edgePoints, routeEdge, updateEdgesForNode,

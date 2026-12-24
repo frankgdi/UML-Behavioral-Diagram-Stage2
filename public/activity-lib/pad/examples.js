@@ -66,6 +66,35 @@
     // ---- Notes ----
     { category: 'Annotations', name: 'Notes attached to actions', pa: 'i1 . i2 . C', context: { interactions: { i1: { label: 'Validate Input', note: 'Rejects empty fields and malformed e-mail addresses.' }, i2: 'Save Record' }, notes: [{ text: 'Data stored for 7 years', attachTo: 'i2' }] } },
 
+    { category: 'GHIP · Interrupts', name: 'Two exits, one interrupt',
+      pa: '([interrupt[i3: i4 . C]]: i1 . i1 . C) >> i5 . C',
+      context: {
+        interactions: { i1: 'Check', i3: 'Cancel', i4: 'Recover', i5: 'Finish' },
+        interruptExits: [{ regionId: 'r1', triggerId: 'n3', edgeId: 'e3', from: 'n2', to: 'n5' }]
+      } },
+
+    { category: 'GHIP', name: 'Nested recovery', pa: '([interrupt[i4: ref Recover]]: ([accept[i2: i3]]: ([catch["Fault": i5]]: i1 >> i6)))',
+      context: { interactions: { i1: 'Process', i2: 'Report', i3: 'Log', i4: 'Cancel', i5: 'Repair' },
+        activityEdits: [{ key: 'regions', id: 'r2', values: { regionInterrupt: true } }] } },
+    { category: 'GHIP', name: 'Three choices and conditional join',
+      pa: '((i1) alt[yes,no,else] (i2 . 0) alt (i3)) >> fork(i4, i5) >> join[ready] >> ([activityFinal]: i6 . ◉)',
+      context: { interactions: { i1: 'Approve', i2: 'Stop', i3: 'Defer', i4: 'Pay', i5: 'Pack', i6: 'Ship' } } },
+    { category: 'GHIP', name: 'Orders expansion and shared buffer',
+      pa: '([expansion[parallel,"orders"]]: i1 >> i1 >> i2)',
+      context: {
+        interactions: { i1: { label: 'Produce', outputs: ['order : Order'] }, i2: { label: 'Consume', inputs: ['order : Order'] } },
+        uses: [{ id: 'first', interaction: 'i1', occurrence: 1 }, { id: 'second', interaction: 'i1', occurrence: 2 }],
+        objectFlows: ['first','second'].map(from => ({ from, to: 'i2', object: { id: 'queue', kind: 'centralBuffer', label: 'Orders', type: 'Order' } })),
+        notes: [{ text: 'Second producer', attachTo: 'second' }],
+        activityEdits: [{ key: 'regions', id: 'r1', values: { pins: [
+          { id: 'inOrders', dir: 'in', side: 'left', name: 'orders', collection: 'Orders', element: 'Order' },
+          { id: 'outOrders', dir: 'out', side: 'right', name: 'results', collection: 'Results', element: 'Result' },
+        ] } }],
+      } },
+    { category: 'GHIP', name: 'Allocated partitions',
+      pa: '([swimlanes["Role": "Customer", "Warehouse"], swimlanes["Phase": "Planning", "Delivery"]]: ([inlane["Customer"], inlane["Planning"]]: i1) >> ([notinlane["Role": "Customer"], inlane["Delivery"]]: i2))',
+      context: { interactions: { i1: 'Request', i2: 'Ship' }, activityEdits: [{ key: 'lanes', id: 'p2', values: { allocation: 'B1' } }] } },
+
     // ---- Invalid input ----
     { category: 'Invalid input (expected errors)', name: 'T15 Unclosed fork', pa: 'fork(i1 . C, i2 . C', context: {} },
     { category: 'Invalid input (expected errors)', name: 'Mixed operators without parentheses', pa: 'i1 . C >> i2 . C alt i3 . C', context: {} },

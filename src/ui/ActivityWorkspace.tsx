@@ -1,5 +1,6 @@
 /** Unified Activity Diagram workspace (Groups Q&T Stage 1 3813259 + scoped mount + UI bugfixes). */
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { SharedLibraryContext } from "./sharedLibraryContext";
+import { useContext, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { loadActivityEngine, type ActivityEditorInstance } from '../activity/loadActivityEngine';
 import { readProcessAlgebra } from '../conversion/source';
 import { captureCamera } from '../shared/namedViews/store';
@@ -15,6 +16,9 @@ export interface ActivityWorkspaceProps {
 
 export const ActivityWorkspace = forwardRef<DiagramWorkspaceHandle, ActivityWorkspaceProps>(
   function ActivityWorkspace({ isActive = true, onNewDocument }, ref) {
+    const shared = useContext(SharedLibraryContext);
+    const library = useRef(shared?.library);
+    library.current = shared?.library;
     const rootRef = useRef<HTMLDivElement>(null);
     const instanceRef = useRef<ActivityEditorInstance | null>(null);
     const pendingImportRef = useRef<{ text: string; filename: string } | null>(null);
@@ -34,6 +38,7 @@ export const ActivityWorkspace = forwardRef<DiagramWorkspaceHandle, ActivityWork
             throw new Error('Activity editor entry point was not registered.');
           }
           const instance = window.mountActivityEditor(rootRef.current, {
+            getLibrary: () => library.current,
             onNewDocument,
             frame: createCanvasFraming(),
             isActive: () => isActiveRef.current,

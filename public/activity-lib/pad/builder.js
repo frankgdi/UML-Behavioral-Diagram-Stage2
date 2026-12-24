@@ -63,7 +63,7 @@
     for (const key of ['objectFlows', 'notes']) {
       if (context[key] != null && !Array.isArray(context[key])) fail(`"${key}" must be a list`);
     }
-    return { interactions, objectFlows: context.objectFlows || [], notes: context.notes || [], options: context.options || {} };
+    return { dependencies: context.dependencies, references: context.references || {}, uses: context.uses || [], interactions, objectFlows: context.objectFlows || [], notes: context.notes || [], options: context.options || {} };
   }
 
   function parsePin(spec, dir, owner) {
@@ -73,7 +73,7 @@
       return { name, type: type || undefined, dir };
     }
     if (spec && typeof spec === 'object' && typeof spec.name === 'string' && spec.name.trim()) {
-      return { name: spec.name.trim(), type: spec.type || undefined, dir };
+      return { ...spec, name: spec.name.trim(), type: spec.type || undefined, dir };
     }
     return fail(`${owner}: each pin must be a string like "order : Order" or {"name": "order", "type": "Order"}`);
   }
@@ -177,7 +177,11 @@
     }
 
     interaction(id, scope, forceKind) {
-      const d = this.definition(id);
+      const occurrence = (this.byInteraction.get(id)?.length || 0) + 1;
+      const uses = this.ctx.uses.filter(u => u.interaction === id && u.occurrence === occurrence);
+      if (uses.length > 1) fail('Duplicate interaction occurrence: ' + id);
+      const use = uses[0];
+      const d = { ...this.definition(id), ...use };
       let { kind, objectType } = this.resolveKind(id, d);
       if (forceKind === 'accept' && kind !== 'acceptTime') kind = 'accept';
       const pins = [];
@@ -187,7 +191,13 @@
         for (const spec of d[key]) pins.push(parsePin(spec, dir, `Interaction ${id}`));
       }
       if (pins.length && !isActionLike({ kind })) fail(`Interaction ${id}: only actions can have pins (kind is ${kind})`);
-      const props = { interaction: id };
+      const props = { interaction: id, occurrence, usageId: use?.id || id + '#' + occurrence };
+      if (this.model.nodes.some(n => n.usageId === props.usageId)) fail('Duplicate usage ID: ' + props.usageId);
+      for (const key of ['interactionId','usageRecordId','conditionId','triggers','wrapper','operationRefId','signalRefId','targetProcessId','operation','behavior','bindings','signal','payload','target','event','time','actionKind','feature','association','ends','parameter','parameterDirection','streaming','rate','units','rateKind','selection','exception','ref'])
+        if (d[key] != null) props[key] = d[key];
+      if (scope.dims) props.dimensions = { ...scope.dimSelected };
+      if (scope.dimExcluded) props.excluded = { ...scope.dimExcluded };
+      if (scope.excludes?.length) props.excluded = Object.fromEntries(scope.excludes.map(e => [e.group.name, e.names]));
       if (OBJECT_KINDS.includes(kind)) {
         if (objectType) props.type = objectType;
         if (d.state) props.state = d.state;
@@ -195,6 +205,9 @@
       if (d.keyword) props.keyword = d.keyword;
       if (d.guard) props.guard = d.guard;
       const laneScope = { lane: this.resolveLane(d.lane, scope, id) };
+      if (scope.dims) for (const dim of scope.dims.dims) {
+        if (!props.dimensions[dim.name]) props.dimensions[dim.name] = dim.lanes.find(l => !(scope.dimExcluded[dim.name] || []).includes(l));
+      }
       const node = this.addNode(kind, d.label, props, laneScope);
       if (pins.length) node.pins = pins.map((p) => ({ id: `${node.id}.${p.dir}.${p.name}`, ...p }));
       if (d.note) this.model.notes.push({ id: this.nextId('q'), text: String(d.note), attachTo: node.id });
@@ -333,12 +346,29 @@
         case 'terminate': return this.terminal(scope);
         case 'prefix': return this.seq(this.single(this.interaction(ast.id, scope)), this.build(ast.next, scope));
         case 'sequence': return ast.branches.map((b) => this.build(b, scope)).reduce((a, b) => this.seq(a, b), this.empty());
+        case 'weak': {
+          if (!Array.isArray(this.ctx.dependencies)) fail('Weak sequence requires explicit dependencies');
+          const part = this.branch({type:'par', branches:ast.branches}, scope);
+          const actions = part.nodes.map(id => this.nodeById.get(id)).filter(n => n.usageId);
+          const source = part.entry, sink = part.exits[0].ref;
+          const resolve = id => actions.find(n => n.usageId === id);
+          actions.forEach((action, index) => { action.weakSequence = { group: source, operand: index }; });
+          for (const dep of this.ctx.dependencies) {
+            const a = resolve(dep.from), b = resolve(dep.to);
+            if (!a && !b) continue;
+            if (!a || !b || actions.indexOf(a) >= actions.indexOf(b)) fail('Invalid weak dependency');
+            this.model.edges = this.model.edges.filter(e =>
+              !(e.source === source && e.target === b.id) && !(e.source === a.id && e.target === sink));
+            if (!this.model.edges.some(e => e.source === a.id && e.target === b.id)) this.addEdge(a.id, b.id);
+          }
+          return part;
+        }
         case 'alt': case 'par': case 'fork': return this.branch(ast, scope);
         case 'join': return this.single(this.addNode('join', '', ast.cond ? { joinSpec: ast.cond } : {}, scope));
         case 'ref': {
           const d = this.ctx.interactions[ast.name];
           const label = typeof d === 'string' ? d : (d && d.label) || ast.name;
-          return this.single(this.addNode('call', label, { ref: ast.name }, scope));
+          return this.single(this.addNode('call', label, { ref: ast.name, targetProcessId: this.ctx.references[ast.name] }, scope));
         }
         case 'raise': {
           const node = this.addNode('raise', `raise ${ast.name}`, { exception: ast.name }, scope);
@@ -364,6 +394,7 @@
       const explicitFork = ast.type === 'fork';
       const parts = ast.branches.map((b) => this.build(b, scope));
       const head = this.addNode(isAlt ? 'decision' : 'fork', '', {}, scope);
+      head.branchKind = ast.type;
       const continuing = [];
       const trees = [];
       const nodes = [head.id];
@@ -496,6 +527,12 @@
       let body = this.build(ast.body, scope);
       for (const at of ast.attrs) {
         if (at.kind === 'interrupt' || at.kind === 'accept') body = this.events(body, at, scope);
+        else if (at.kind === 'expansion') {
+          const r = this.addRegion('structured', at.name, [...body.nodes], [...body.regions]);
+          r.mode = at.mode;
+          body.tree = { t: 'region', region: r.id, body: body.tree };
+          body.regions.push(r.id);
+        }
         else if (at.kind === 'catch') body = this.catches(body, at, scope);
       }
       for (const ex of scope.excludes) {
@@ -537,6 +574,7 @@
       let region = null;
       if (interrupt) {
         region = this.addRegion('interruptible', '', [...body.nodes, ...accepts], [...body.regions]);
+        region.interruptTriggers = accepts.slice();
         regions.push(region.id);
       }
       let tail = null;
@@ -576,7 +614,7 @@
         if (f.pending) fail(`A fork(...) in the "${h.event}" handler must be joined`);
         nodes.push(...f.nodes);
         regions.push(...f.regions);
-        const pin = { id: `x.${h.event}.${this.counters.e + 1}`, name: '', type: '', dir: 'in', role: 'exception', side: 'left' };
+        const pin = { id: `x.${h.event}.${this.counters.e + 1}`, name: '', type: h.event, dir: 'in', role: 'exception', side: 'left' };
         let target, tree;
         if (f.tree.t === 'node' && isActionLike(this.nodeById.get(f.entry))) {
           const n = this.nodeById.get(f.entry);
@@ -651,9 +689,11 @@
     }
 
     nodeForInteraction(ref, what) {
+      const usage = this.model.nodes.find(n => n.usageId === ref);
+      if (usage) return usage;
       const list = this.byInteraction.get(ref);
       if (list && list.length) {
-        if (list.length > 1) this.warn(`${what}: interaction ${ref} occurs ${list.length} times; its first occurrence is used.`);
+        if (list.length > 1) fail(what + ': ambiguous interaction ' + ref + ', specify a usage ID or ' + ref + '#2');
         return this.nodeById.get(list[0]);
       }
       if (this.nodeById.has(ref)) return this.nodeById.get(ref);
@@ -675,6 +715,8 @@
     }
 
     addMetadataObjectFlows() {
+      const shared = new Map();
+      const links = new Set();
       this.ctx.objectFlows.forEach((flow, i) => {
         const what = `objectFlows[${i}]`;
         if (!flow || typeof flow !== 'object') fail(`${what} must be an object`);
@@ -692,9 +734,15 @@
         const props = { placement: 'side', objectFlowOf: [from.id, to.id] };
         if (spec.type) props.type = spec.type;
         if (spec.state) props.state = spec.state;
-        const obj = this.addNode(kind, spec.label || outPin.name, props, { lane: from.lane || null });
-        this.addEdge(from.id, obj.id, { kind: 'object', sourcePin: outPin.id, flowStyle: 'side' });
-        this.addEdge(obj.id, to.id, { kind: 'object', targetPin: inPin.id, flowStyle: 'side' });
+        const obj = (spec.id && shared.get(spec.id)) || this.addNode(kind, spec.label || outPin.name, props, { lane: from.lane || null });
+        if (spec.id) {
+          if (obj.kind !== kind || obj.type !== spec.type || (spec.label && obj.label !== spec.label)) fail('Conflicting shared object ' + spec.id);
+          obj.objectId = spec.id;
+          shared.set(spec.id, obj);
+        }
+        const link = (...ids) => { const key = JSON.stringify(ids); if (links.has(key)) return false; links.add(key); return true; };
+        if (link(from.id, outPin.id, obj.id)) this.addEdge(from.id, obj.id, { kind: 'object', sourcePin: outPin.id, flowStyle: 'side' });
+        if (link(obj.id, to.id, inPin.id)) this.addEdge(obj.id, to.id, { kind: 'object', targetPin: inPin.id, flowStyle: 'side' });
       });
     }
 
@@ -726,8 +774,65 @@
     }
   }
 
+  // Edges in the native model and editor have different endpoint names.
+  const startOf = edge => edge.from ?? edge.source;
+  const endOf = edge => edge.to ?? edge.target;
+  function exitsFor(model, region) {
+    const inside = new Set(region.members);
+    return model.edges.filter(e => inside.has(startOf(e)) && !inside.has(endOf(e)) &&
+      (e.kind === 'control' || (e.kind === 'interrupt' && e.interruptRegionId === region.id)));
+  }
+
+  function bindExit(model, record) {
+    const { regionId, triggerId, edgeId, from, to } = record;
+    const region = model.regions.find(r => r.id === regionId && r.kind === 'interruptible');
+    if (!region?.interruptTriggers?.includes(triggerId)) fail('Unknown interrupt trigger in ' + regionId);
+    const exits = exitsFor(model, region);
+    const previous = exits.find(e => e.interruptTriggerId === triggerId);
+    const next = exits.find(e => e.id === edgeId && startOf(e) === from && endOf(e) === to);
+    if (!previous || !next || (next !== previous && next.kind !== 'control')) {
+      fail('Invalid or occupied interrupt exit: ' + edgeId);
+    }
+    previous.kind = 'control';
+    delete previous.interruptRegionId;
+    delete previous.interruptTriggerId;
+    next.kind = 'interrupt';
+    next.interruptRegionId = regionId;
+    next.interruptTriggerId = triggerId;
+  }
+  AD.interrupts = { exitsFor, bindExit };
+
   function buildActivityDiagram(ast, context) {
-    return new Builder(context).finish(ast);
+    const model = new Builder(context).finish(ast);
+    for (const region of model.regions) {
+      for (const id of region.interruptTriggers || []) {
+        const edge = model.edges.find(e => e.source === id && e.kind === 'interrupt');
+        if (edge) {
+          edge.interruptRegionId = region.id;
+          edge.interruptTriggerId = id;
+        }
+      }
+    }
+    const records = context?.interruptExits ?? [];
+    if (!Array.isArray(records)) fail('interruptExits must be an array');
+    // Only explicit designations mark exits. Observations alone remain ordinary flows.
+    for (const region of model.regions) for (const triggerId of region.interruptTriggers || []) {
+      const trigger = model.nodes.find(n => n.id === triggerId);
+      for (const condition of trigger?.triggers || []) {
+        if (condition.scope === 'region') region.regionInterrupt = true;
+        if (!condition.interruptExit || records.some(r => r.triggerId === triggerId)) continue;
+        const edge = model.edges.find(e => e.id === condition.interruptExit);
+        if (!edge) fail('Unknown interrupt exit: ' + condition.interruptExit);
+        bindExit(model, { regionId: region.id, triggerId, edgeId: edge.id, from: edge.source, to: edge.target });
+      }
+    }
+    const seen = new Set();
+    for (const record of records) {
+      if (!record || seen.has(record.triggerId)) fail('Missing or duplicate interrupt binding');
+      seen.add(record.triggerId);
+      bindExit(model, record);
+    }
+    return model;
   }
 
   AD.BuildError = BuildError;

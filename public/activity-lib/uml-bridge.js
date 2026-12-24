@@ -29,7 +29,7 @@
 
   const clone = o => JSON.parse(JSON.stringify(o));
   const isNum = v => typeof v === 'number' && Number.isFinite(v);
-  const UML_FIELDS = ['state', 'keyword', 'joinSpec', 'orientation'];
+  const UML_FIELDS = ['branchKind','weakSequence','combinedFork','interactionId','usageRecordId','conditionId','triggers','wrapper','operationRefId','signalRefId','targetProcessId','usageId','occurrence','objectId','dimensions','excluded','ref','operation','behavior','bindings','signal','payload','target','event','time','actionKind','feature','association','ends','parameter','parameterDirection','streaming','rate','units','rateKind','selection','decisionInput','state', 'keyword', 'joinSpec', 'orientation'];
 
   // ================================================================ sizes --
   /** PrettyAD node (centre coordinates) for a document node (top-left coordinates). */
@@ -42,6 +42,8 @@
     for (const k of UML_FIELDS) if (n[k] != null && n[k] !== '') m[k] = n[k];
     if (n.lane != null) m.lane = n.lane;
     if (Array.isArray(n.pins) && n.pins.length) m.pins = n.pins.map(cleanPin);
+    const annotations = [m.keyword, n.actionKind && '«' + n.actionKind + '»', n.feature, n.association, n.parameter, n.streaming && '«stream»', n.rateKind && '«' + n.rateKind + '»', n.rate, n.units, n.selection && '«selection» ' + n.selection].filter(Boolean);
+    if (annotations.length) m.keyword = annotations.join(' ');
     return m;
   }
   function cleanPin(p, i) {
@@ -50,6 +52,7 @@
     if (['left', 'right', 'top', 'bottom'].includes(p.side)) pin.side = p.side;
     if (isNum(p.offset)) pin.offset = p.offset;
     if (p.role) pin.role = p.role;
+    for (const k of ['streaming','rate','units','rateKind','collection','element']) if (p[k] != null) pin[k] = p[k];
     return pin;
   }
 
@@ -115,6 +118,7 @@
    * the region around it.
    */
   function regionBox(doc, region, seen) {
+    if (region.foldedBox) return region.foldedBox;
     seen = seen || new Set();
     if (seen.has(region.id)) return null;
     seen.add(region.id);
@@ -130,7 +134,7 @@
       l = Math.min(l, box.x); t = Math.min(t, box.y); r = Math.max(r, box.x + box.width); b = Math.max(b, box.y + box.height);
     }
     if (!Number.isFinite(l)) return null;
-    const top = REGION_PAD + (region.label ? REGION_LABEL : 0);
+    const top = REGION_PAD + (region.label || region.mode ? REGION_LABEL : 0);
     return { x: l - REGION_PAD, y: t - top, width: r - l + 2 * REGION_PAD, height: b - t + top + REGION_PAD };
   }
   /** Edge endpoint: a node, or a region used as a structured node. */
@@ -170,6 +174,8 @@
       const b = regionBox(doc, r);
       if (!b) continue;
       model.regions.push({
+        structuredKind: r.structuredKind, mode: r.mode, regionInterrupt: r.regionInterrupt,
+        ...(r.interruptTriggers ? { interruptTriggers: r.interruptTriggers.slice() } : {}),
         id: r.id, kind: r.kind === 'structured' ? 'structured' : 'interruptible', label: r.label || '',
         x: b.x, y: b.y, w: b.width, h: b.height, members: (r.members || []).slice(),
         pins: (r.pins || []).map(cleanPin),
@@ -177,10 +183,17 @@
       ids.add(r.id);
     }
     const lanes = doc.lanes || [];
+    if (model.nodes.some(n => n.parameter && n.kind === 'object')) {
+      const body = model.nodes.filter(n => !n.parameter);
+      const left = Math.min(0, ...body.map(n => n.x - n.w/2 - 24));
+      const right = Math.max(120, ...body.map(n => n.x + n.w/2 + 24));
+      const bottom = Math.max(160, ...model.nodes.map(n => n.y + n.h/2 + 24));
+      model.activityFrame = { x:left, y:0, width:right-left, height:bottom };
+    }
     const visibleLanes = !(lanes.length === 1 && lanes[0].implicit);
     if (visibleLanes && !opts.noLanes) {
       for (const l of lanes) {
-        model.partitions.push({ id: 'lane·' + l.id, label: fitText(l.name, l.width - 44), x: l.x, y: 0, w: l.width, h: l.height, headerH: HEADER });
+        model.partitions.push({ parentId:l.parentId, parentLabel:l.parentLabel, id: 'lane·' + l.id, label: fitText((l.allocation ? "«allocate» " + l.allocation + " " : "") + l.name, l.width - 44), x: l.x, y: 0, w: l.width, h: l.height, headerH: HEADER });
       }
     }
     for (const e of doc.edges) {
@@ -191,9 +204,15 @@
         id: e.id, kind: ['object', 'interrupt', 'exception'].includes(e.kind) ? e.kind : 'control',
         source: e.from, target: e.to, points: pts.map(p => [p.x, p.y]),
       };
+      if (e.interruptRegionId) pe.interruptRegionId = e.interruptRegionId;
+      if (e.interruptTriggerId) pe.interruptTriggerId = e.interruptTriggerId;
       if (e.label) pe.guard = e.label;
       if (e.constraint) pe.constraint = e.constraint;
       if (e.name) pe.label = e.name;
+      const props = ['weight','probability','selection','transformation','sourceType','resultType','rate','units'].filter(k => e[k] != null && e[k] !== '').map(k => k + '=' + e[k]);
+      if (e.rateKind) props.push('«' + e.rateKind + '»');
+      if (e.decisionInputFlow) props.push('«decisionInputFlow»');
+      if (props.length) pe.constraint = [pe.constraint, '{' + props.join(', ') + '}'].filter(Boolean).join(' ');
       model.edges.push(pe);
     }
     for (const q of doc.notes || []) {
@@ -282,7 +301,7 @@
       leafOf.set(p.id, q ? q.id : p.id);
     }
 
-    const lanes = leaves.map(p => ({ id: p.id, name: pathName(p) }));
+    const lanes = leaves.map(p => ({ id: p.id, name: pathName(p), parentId: p.parent || undefined, parentLabel: p.parent ? pathName(byId.get(p.parent)) : undefined }));
     const implicit = !lanes.length;
     if (implicit) lanes.push({ id: 'main', name: '', implicit: true });
 
@@ -346,6 +365,9 @@
 
     const regions = (model.regions || []).map(r => {
       const o = { id: r.id, kind: r.kind === 'structured' ? 'structured' : 'interruptible', members: (r.members || []).concat(r.children || []) };
+      if (r.regionInterrupt) o.regionInterrupt = true;
+      if (r.mode) o.mode = r.mode;
+      if (r.interruptTriggers) o.interruptTriggers = r.interruptTriggers.slice();
       if (r.label) o.label = r.label;
       if (Array.isArray(r.pins) && r.pins.length) o.pins = r.pins.map(cleanPin);
       return o;
@@ -355,6 +377,8 @@
     const tmp = { nodes, regions };
     for (const e of model.edges) {
       const o = { id: e.id, from: e.source, to: e.target, kind: e.kind || 'control' };
+      if (e.interruptRegionId) o.interruptRegionId = e.interruptRegionId;
+      if (e.interruptTriggerId) o.interruptTriggerId = e.interruptTriggerId;
       if (e.guard) o.label = e.guard;
       if (e.constraint) o.constraint = e.constraint;
       if (e.label) o.name = e.label;
@@ -391,12 +415,154 @@
    * layout: 'structured' keeps PrettyAD's structured layout, 'smart' leaves
    * the coordinates out so the editor's smart initial placement runs.
    */
+  // Store only semantic changes, keyed by generated identity. Routes, dimensions
+  // of shapes and viewport state are deliberately never projection inputs.
+  const fields = {
+    nodes: 'type label lane pins objectType state keyword joinSpec ref targetProcessId interaction exception behavior bindings signal payload target event time operation actionKind feature association ends parameter parameterDirection streaming rate rateKind units selection decisionInput dimensions excluded',
+    edges: 'from to kind sourcePin targetPin label constraint name weight probability selection transformation sourceType resultType decisionInputFlow rate rateKind units',
+    regions: 'structuredKind kind label members pins mode regionInterrupt setup test body testPosition variables clauses results',
+    lanes: 'name order allocation parentId',
+    notes: 'text attachTo',
+  };
+  const allowed = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.split(' ')]));
+  function recordChanges(previous, doc) {
+    const src = doc.meta.source;
+    if (!src?.processAlgebra || doc.meta.sourceStale || doc.hierarchies?.length) return false;
+    const edits = clone(src.context?.activityEdits || []);
+    for (const [key, keys] of Object.entries(allowed)) {
+      const old = new Map((previous[key] || []).map(item => [item.id, item]));
+      for (const item of doc[key] || []) {
+        const before = old.get(item.id);
+        old.delete(item.id);
+        const values = {};
+        for (const k of keys) {
+          if (JSON.stringify(before?.[k]) !== JSON.stringify(item[k])) values[k] = item[k] ?? null;
+        }
+        if (!Object.keys(values).length) continue;
+        const prior = edits.slice().reverse().find(e => e.key === key && e.id === item.id && !e.remove);
+        if (prior && before) Object.assign(prior.values, values);
+        else edits.push({ key, id: item.id, create: !before, values });
+      }
+      for (const id of old.keys()) {
+        const index = edits.findLastIndex(e => e.key === key && e.id === id && !e.remove);
+        if (index >= 0 && edits.splice(index, 1)[0].create) continue;
+        edits.push({ key, id, remove: true });
+      }
+    }
+    if (edits.length) src.context = { ...src.context, activityEdits: clone(edits) };
+    return true;
+  }
+
+  function applyChanges(doc, context) {
+    for (const { key, id, create, remove, values } of context?.activityEdits || []) {
+      if (!Object.hasOwn(allowed, key) || typeof id !== 'string') throw Error('Invalid activity record');
+      const list = doc[key];
+      let item = list.find(x => x.id === id);
+      if (create && item) throw Error('Duplicate activity ID: ' + id);
+      if (create) { item = { id }; list.push(item); }
+      if (!item) throw Error('Unresolved activity ID: ' + id);
+      if (remove) { list.splice(list.indexOf(item), 1); continue; }
+      for (const [k, value] of Object.entries(values)) {
+        if (!allowed[key].includes(k)) throw Error('Unknown activity property: ' + k);
+        if (value === null) delete item[k];
+        else item[k] = clone(value);
+      }
+    }
+    // Keep the structured layout for property edits. A changed graph or
+    // partition order instead needs new coordinates and routes.
+    if (context?.activityEdits?.some(e => e.create || e.remove || ['from','to','lane','order','members','type'].some(k => Object.hasOwn(e.values, k)))) {
+      for (const item of [...doc.nodes, ...doc.notes, ...doc.lanes]) {
+        for (const k of ['x','y','width','height']) delete item[k];
+      }
+      for (const edge of doc.edges) for (const k of ['sourcePort','targetPort','waypoints','manual']) delete edge[k];
+    }
+    return doc;
+  }
+
+  function libraryExample(library, processId) {
+    const process = library.processes.find(p => p.id === processId);
+    if (!process) throw Error('Unknown process ' + processId);
+    const context = clone(process.context || {});
+    context.processId = processId;
+    context.libraryId = library.libraryId;
+    context.uses = [];
+    const byId = new Map(library.structure.map(row => [row.id, row]));
+    const sites = library.usages.flatMap(use => use.sites.filter(site => site.processId === processId).map(site => ({ use, site })));
+    const counts = new Map();
+    for (const { use, site } of sites.sort((a,b) => a.site.start - b.site.start)) {
+      const interaction = site.token || use.name;
+      const definition = library.interactions.find(d => d.id === use.interactionId);
+      const condition = library.conditions.find(c => c.id === use.conditionId);
+      if (!definition || (use.conditionId && !condition)) throw Error('Unresolved library usage ' + use.id);
+      const occurrence = (counts.get(interaction) || 0) + 1;
+      counts.set(interaction, occurrence);
+      const operation = byId.get(definition.operationRefId);
+      const entry = {
+        ...definition, id: site.id, interaction, occurrence, interactionId: definition.id,
+        usageRecordId: use.id, conditionId: use.conditionId, guard: condition?.guard,
+        triggers: condition?.triggers, wrapper: use.wrapper, bindings: site.bindings,
+        label: definition.label || definition.name || interaction,
+        operation: definition.operation || operation?.name,
+      };
+      for (const field of ['inputs','outputs']) if (Array.isArray(entry[field])) {
+        entry[field] = entry[field].map(p => typeof p === 'object' ? { ...p, type: p.type || byId.get(p.typeId)?.name } : p);
+      }
+      context.uses.push(entry);
+    }
+    context.references = Object.fromEntries((process.references || []).map(r => [r.token, r.targetProcessId]));
+    return { name: process.name, pa: process.expression, context };
+  }
+
+  function bindStructures(doc, context) {
+    const resolve = id => doc.nodes.find(n => n.usageId === id)?.id || id;
+    for (const spec of context?.structuredNodes || []) {
+      const members = spec.members.map(resolve);
+      if (!members.length || members.some(id => ![...doc.nodes,...doc.regions].some(n => n.id === id))) throw Error('Unknown structured member');
+      if (!spec.id || [...doc.regions,...doc.nodes].some(r => r.id === spec.id)) throw Error('Duplicate structure ID');
+      const region = { id:spec.id, kind:'structured', members };
+      for (const key of allowed.regions) if (!['kind','members'].includes(key) && spec[key] != null) region[key] = clone(spec[key]);
+      doc.regions.push(region);
+    }
+    for (const id of context?.combinedBars || []) {
+      const join = doc.nodes.find(n => n.id === id && n.type === 'join');
+      const links = doc.edges.filter(e => e.from === id);
+      const fork = doc.nodes.find(n => n.id === links[0]?.to && n.type === 'fork');
+      if (!join || !fork || links.length !== 1 || doc.edges.filter(e => e.to === fork.id).length !== 1) throw Error('Expected adjacent join and fork');
+      join.combinedFork = fork.id;
+      doc.nodes = doc.nodes.filter(n => n !== fork);
+      doc.edges = doc.edges.filter(e => e !== links[0]);
+      for (const edge of doc.edges) if (edge.from === fork.id) {
+        edge.from = id;
+        delete edge.sourcePort; delete edge.waypoints;
+      }
+      for (const region of doc.regions) region.members = [...new Set(region.members.map(m => m === fork.id ? id : m))];
+    }
+    return doc;
+  }
+
   function fromProcessAlgebra(source, context, layout) {
-    const ast = AD.parseProcessAlgebra(source, context);
+    const ast = AD.parseProcessAlgebra(source, context, true);
     const sem = AD.buildActivityDiagram(ast, context);
     const model = layout === 'structured' ? AD.layoutDiagram(sem) : sem;
     if (layout !== 'structured') for (const n of model.nodes) { delete n.x; delete n.y; }
-    return fromPadModel(model, { source: { processAlgebra: source, context: context || {} } });
+    const input = fromPadModel(model, { source: { processAlgebra: source, context: clone(context || {}) } });
+    return applyChanges(bindStructures(input, context), context);
+  }
+
+  function assignInterrupt(doc, regionId, triggerId, edgeId) {
+    const edge = doc.edges.find(e => e.id === edgeId);
+    if (!edge) throw Error('Unknown exit: ' + edgeId);
+    const record = { regionId, triggerId, edgeId, from: edge.from, to: edge.to };
+    const src = doc.meta?.source;
+    const records = (src?.context?.interruptExits || []).filter(r => r.triggerId !== triggerId);
+    records.push(record);
+    // Validate the saved projection before touching the live graph.
+    if (src?.processAlgebra) {
+      const context = { ...src.context, interruptExits: records };
+      AD.buildActivityDiagram(AD.parseProcessAlgebra(src.processAlgebra, context, true), context);
+    }
+    AD.interrupts.bindExit(doc, record);
+    if (src?.processAlgebra) src.context = { ...src.context, interruptExits: records };
   }
 
   /** Size of a note box. */
@@ -407,7 +573,7 @@
 
   return {
     padNode, symbolSize, extentBox, layoutMargin, regionBox, shapeById, pinPort, toPadModel, drawingMarkup, exportSVG,
-    isPadModel, fromPadModel, fromProcessAlgebra, noteSize, portFromPoint, cleanPin,
+    libraryExample, recordChanges, assignInterrupt, isPadModel, fromPadModel, fromProcessAlgebra, noteSize, portFromPoint, cleanPin,
     kinds: () => S.kinds(), examples: () => AD.examples || [], PrettyAD: AD, clone,
   };
 }));

@@ -255,15 +255,30 @@
       return best ? best.at : null;
     }
     if (e.kind !== 'interrupt') return null;
-    const region = [...index.regions.values()].find((r) => r.kind === 'interruptible' && (r.members || []).includes(e.source));
-    const inside = (p) => region && p[0] > region.x && p[0] < region.x + region.w && p[1] > region.y && p[1] < region.y + region.h;
-    for (let i = 0; i < points.length - 1; i++) {
-      const [p, q] = [points[i], points[i + 1]];
-      if (region && inside(p) && !inside(q)) {
-        if (Math.abs(p[0] - q[0]) < 0.5) return [p[0], q[1] > p[1] ? region.y + region.h : region.y];
-        return [q[0] > p[0] ? region.x + region.w : region.x, p[1]];
+    const region = e.interruptRegionId ? index.regions.get(e.interruptRegionId) :
+      [...index.regions.values()].find(r => r.kind === 'interruptible' && r.members?.includes(e.source));
+    if (region) {
+      if (region.kind !== 'interruptible') return null;
+      // Match the rounded SVG rectangle. A convex region has one outward
+      // crossing on an inside-to-outside segment, including diagonal routes.
+      const radius = Math.min(14, region.w / 2, region.h / 2);
+      const inside = ([x, y]) => {
+        const dx = Math.max(region.x + radius - x, x - region.x - region.w + radius, 0);
+        const dy = Math.max(region.y + radius - y, y - region.y - region.h + radius, 0);
+        return dx * dx + dy * dy < radius * radius;
+      };
+      for (let i = 1; i < points.length; i++) {
+        let a = points[i - 1], b = points[i];
+        if (!inside(a) || inside(b)) continue;
+        for (let j = 0; j < 40; j++) {
+          const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+          if (inside(mid)) a = mid; else b = mid;
+        }
+        return b.map(v => Math.round(v * 1e6) / 1e6);
       }
+      return null;
     }
+    if (e.interruptRegionId) return null;
     // no region known: middle of the longest segment
     let best = null;
     for (let i = 0; i < points.length - 1; i++) {
@@ -278,8 +293,9 @@
     const index = indexOf(model);
     const backCount = new Map();
     for (const e of model.edges) {
+      delete e.lightning;
       if (e.points && e.points.length >= 2) {
-        if (!e.lightning) e.lightning = lightningPoint(index, e, e.points) || undefined;
+        e.lightning = lightningPoint(index, e, e.points) || undefined;
         continue;
       }
       const ctx = {};
@@ -298,7 +314,8 @@
     const add = (x1, y1, x2, y2) => { l = Math.min(l, x1); r = Math.max(r, x2); t = Math.min(t, y1); b = Math.max(b, y2); };
     for (const n of model.nodes) { const x = boxOf(n, false); add(x.l, x.t, x.r, x.b); }
     for (const g of model.regions || []) add(g.x - 12, g.y, g.x + g.w, g.y + g.h);
-    for (const p of model.partitions || []) add(p.x, p.y, p.x + p.w, p.y + p.h);
+    for (const p of model.partitions || []) add(p.x, p.y - (p.parentId ? 24 : 0), p.x + p.w, p.y + p.h);
+    if (model.activityFrame) { const f = model.activityFrame; add(f.x,f.y,f.x+f.width,f.y+f.height); }
     for (const q of model.notes || []) add(q.x - q.w / 2, q.y - q.h / 2, q.x + q.w / 2, q.y + q.h / 2);
     for (const e of model.edges) {
       for (const p of e.points || []) add(p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1);

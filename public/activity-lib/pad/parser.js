@@ -28,9 +28,9 @@
     return AD.processAlgebraSyntax;
   }
 
-  function parseProcessAlgebra(input) {
+  function parseProcessAlgebra(input, context, projection = false) {
     const source = String(input);
-    const { ast, diagnostics } = requireSyntax().parse(source);
+    const { ast, diagnostics } = requireSyntax().parse(source, projection);
     if (ast) return ast;
     const diagnostic = diagnostics[0];
     const location = diagnostic.span?.start;

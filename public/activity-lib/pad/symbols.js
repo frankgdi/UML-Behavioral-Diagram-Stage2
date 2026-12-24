@@ -69,7 +69,7 @@
 
   // ---------- pins ----------
   function pinLabel(pin) {
-    return pin.type ? `${pin.name} : ${pin.type}` : pin.name;
+    return [pin.streaming && '«stream»', pin.rateKind && '«' + pin.rateKind + '»', pin.rate, pin.units, pin.type ? pin.name + ' : ' + pin.type : pin.name].filter(Boolean).join(' ');
   }
 
   /** Geometry of a pin attached to a node: center, outer connection point, side. */
