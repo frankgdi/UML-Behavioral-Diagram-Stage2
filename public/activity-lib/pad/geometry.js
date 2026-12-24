@@ -314,7 +314,8 @@
     const add = (x1, y1, x2, y2) => { l = Math.min(l, x1); r = Math.max(r, x2); t = Math.min(t, y1); b = Math.max(b, y2); };
     for (const n of model.nodes) { const x = boxOf(n, false); add(x.l, x.t, x.r, x.b); }
     for (const g of model.regions || []) add(g.x - 12, g.y, g.x + g.w, g.y + g.h);
-    for (const p of model.partitions || []) add(p.x, p.y - (p.parentId ? 24 : 0), p.x + p.w, p.y + p.h);
+    const headerDepth = Math.max(0,...(model.partitions || []).map(p => p.ancestors?.length || 0));
+    for (const p of model.partitions || []) add(p.x, p.y - 24 * headerDepth, p.x + p.w, p.y + p.h);
     if (model.activityFrame) { const f = model.activityFrame; add(f.x,f.y,f.x+f.width,f.y+f.height); }
     for (const q of model.notes || []) add(q.x - q.w / 2, q.y - q.h / 2, q.x + q.w / 2, q.y + q.h / 2);
     for (const e of model.edges) {

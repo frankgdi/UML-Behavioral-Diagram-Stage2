@@ -1,4 +1,5 @@
 /** Unified Activity Diagram workspace (Groups Q&T Stage 1 3813259 + scoped mount + UI bugfixes). */
+import { useOptionalStructure } from './mns/structureContext';
 import { SharedLibraryContext } from "./sharedLibraryContext";
 import { useContext, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { loadActivityEngine, type ActivityEditorInstance } from '../activity/loadActivityEngine';
@@ -16,6 +17,8 @@ export interface ActivityWorkspaceProps {
 
 export const ActivityWorkspace = forwardRef<DiagramWorkspaceHandle, ActivityWorkspaceProps>(
   function ActivityWorkspace({ isActive = true, onNewDocument }, ref) {
+    const structure = useOptionalStructure()?.lib;
+    const names = useRef(new Map<string, string>());
     const shared = useContext(SharedLibraryContext);
     const library = useRef(shared?.library);
     library.current = shared?.library;
@@ -28,6 +31,11 @@ export const ActivityWorkspace = forwardRef<DiagramWorkspaceHandle, ActivityWork
     const [loadError, setLoadError] = useState<string | null>(null);
     const [ready, setReady] = useState(false);
     const interactions = useActivityInteractionEditor(isActive);
+    useEffect(() => {
+      const records = [...(shared?.library.structure ?? []), ...(structure?.definitions ?? []), ...(structure?.features ?? [])];
+      names.current = new Map(records.filter(r => r.name).map(r => [r.id, r.name]));
+      if (isActive) instanceRef.current?.render();
+    }, [structure, shared?.library, isActive]);
 
     useEffect(() => {
       let cancelled = false;
@@ -38,6 +46,7 @@ export const ActivityWorkspace = forwardRef<DiagramWorkspaceHandle, ActivityWork
             throw new Error('Activity editor entry point was not registered.');
           }
           const instance = window.mountActivityEditor(rootRef.current, {
+            structureNames: () => names.current,
             getLibrary: () => library.current,
             onNewDocument,
             frame: createCanvasFraming(),

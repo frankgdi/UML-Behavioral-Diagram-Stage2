@@ -53,6 +53,7 @@ try {
   await choose('Nested recovery');
   await region('r2');
   await ws.locator('[data-cmd="fold-region"]').click();
+  await ws.locator('.node-hit[data-id="n1"]').waitFor({state:'detached'});
   assert.equal(await ws.locator('.node-hit[data-id="n1"]').count(), 0);
   await ws.locator('[data-cmd="fold-region"]').click();
   await ws.locator('.node-hit[data-id="n1"]').waitFor();
@@ -86,8 +87,23 @@ try {
   await change('[data-field="pins"]','out changed : Order');
   await region('r1');
   await ws.locator('[data-model="mode"]').selectOption('stream');
+  const flow = (await save()).edges.find(e=>e.sourcePin && e.from==='n2');
+  const point = await ws.locator('.edge-hit[data-id="'+flow.id+'"]').evaluate(path=>{
+    for(let i=1;i<20;i++) {
+      const pt=path.getPointAtLength(path.getTotalLength()*i/20).matrixTransform(path.getScreenCTM());
+      if(document.elementFromPoint(pt.x,pt.y)===path) return [pt.x,pt.y];
+    }
+    throw Error('No exposed segment on the second producer flow');
+  });
+  await page.mouse.click(...point);
+  await ws.locator('.ad-bindings summary').click();
+  await change('[data-model="weight"]','2');
+  await change('[data-model="transformation"]','convert');
   await check('Data and expansion',(doc,svg)=>{
     assert.match(svg,/changed/);
+    assert.match(svg,/weight=2/);
+    assert.match(svg,/transformation=convert/);
+    assert.equal(doc.edges.find(e=>e.id===flow.id).weight,'2');
     assert.match(svg,/«stream»/);
     assert.ok(doc.edges.some(e=>e.sourcePin===doc.nodes.find(n=>n.id==='n2').pins[0].id));
   });
@@ -99,6 +115,62 @@ try {
     assert.ok(doc.lanes.some(l=>l.name==='Client' && l.order===1 && l.allocation==='B1'));
     assert.match(svg,/allocate/);
   });
+  const bdd = page.getByRole('tab',{name:/^Block Definition Diagram/});
+  const activity = page.getByRole('tab',{name:/^Activity Diagram/});
+  await bdd.click();
+  await page.getByText('Open Library BDD',{exact:true}).click();
+  await page.getByText('Load Station example',{exact:true}).click();
+  await activity.click();
+  await ws.locator('.lane-header[data-id="p2"]').click();
+  await ws.locator('.ad-bindings summary').click();
+  await change('[data-model="allocation"]','R1');
+  await ws.getByText('«allocate» left',{exact:true}).waitFor();
+  await bdd.click();
+  const inspector = page.locator('[aria-label="Structured feature inspector"]');
+  await inspector.getByRole('button',{name:/^left · .*part/}).click();
+  await inspector.getByLabel('Name',{exact:true}).fill('Renamed');
+  await inspector.getByRole('button',{name:/^Renamed · .*part/}).waitFor();
+  await activity.click();
+  await ws.getByText('«allocate» Renamed',{exact:true}).waitFor();
+  await check('Structure rename',(doc,svg)=>{
+    assert.equal(doc.lanes.find(l=>l.id==='p2').allocation,'R1');
+    assert.deepEqual(doc.nodes.find(n=>n.interaction==='i2').excluded.Role,['Customer']);
+    assert.match(svg,/«allocate» Renamed/);
+  });
+
+  await choose('Nested partitions (named group)');
+  const nested = await save();
+  const leaf = nested.lanes.find(l=>l.name==='Sales');
+  const parent = leaf.ancestors.at(-1).id;
+  await ws.locator('.lane-header[data-id="'+leaf.id+'"]').click();
+  await change('[data-parent-id="'+parent+'"]','Store');
+  await ws.locator('[data-cmd="lane-right"]').click();
+  await check('Nested headers',(doc,svg)=>{
+    const children=doc.lanes.filter(l=>l.ancestors.some(a=>a.id===parent && a.name==='Store'));
+    assert.deepEqual(children.map(l=>l.name),['Warehouse','Sales']);
+    assert.equal(doc.nodes.find(n=>n.interaction==='i2').lane,leaf.id);
+    assert.match(svg,/>Store</);
+  });
+
+  await choose('T13 Nested expressions');
+  await ws.locator('[data-action="process-algebra"]').click();
+  await ws.locator('#pa-example').selectOption('current');
+  const source = ws.locator('#pa-source');
+  await source.fill((await source.inputValue()).replace(' alt ', ' alt[card payment accepted,invoice requested] '));
+  await ws.locator('#pa-load').click();
+  await ws.locator('#pa-dialog').waitFor({state:'hidden'});
+  await ws.locator('#canvas .drawing [data-layer="labels"] text').first().waitFor();
+  const collisions = await ws.locator('#canvas .drawing').evaluate(root=>{
+    const boxes = [...root.querySelectorAll('[data-layer="nodes"] > g')].map(el=>el.getBBox());
+    const labels = [...root.querySelectorAll('[data-layer="labels"] text')].map(el=>el.getBBox());
+    const overlaps = (a,b)=>Math.min(a.x+a.width,b.x+b.width)>Math.max(a.x,b.x)+1 &&
+      Math.min(a.y+a.height,b.y+b.height)>Math.max(a.y,b.y)+1;
+    return {nodes:boxes.length,labels:labels.length,collisions:labels.filter((l,i)=>[...boxes,...labels.slice(0,i)].some(b=>overlaps(l,b))).length};
+  });
+  console.log('Measured', collisions);
+  assert.ok(collisions.nodes>=10 && collisions.labels>=2);
+  assert.equal(collisions.collisions,0);
+  console.log('PASS T13',collisions);
   assert.deepEqual(errors,[]);
 } finally {
   await browser.close();

@@ -195,6 +195,7 @@
       if (this.model.nodes.some(n => n.usageId === props.usageId)) fail('Duplicate usage ID: ' + props.usageId);
       for (const key of ['interactionId','usageRecordId','conditionId','triggers','wrapper','operationRefId','signalRefId','targetProcessId','operation','behavior','bindings','signal','payload','target','event','time','actionKind','feature','association','ends','parameter','parameterDirection','streaming','rate','units','rateKind','selection','exception','ref'])
         if (d[key] != null) props[key] = d[key];
+      if (scope.memberships?.length > 1) props.memberships = [...scope.memberships];
       if (scope.dims) props.dimensions = { ...scope.dimSelected };
       if (scope.dimExcluded) props.excluded = { ...scope.dimExcluded };
       if (scope.excludes?.length) props.excluded = Object.fromEntries(scope.excludes.map(e => [e.group.name, e.names]));
@@ -204,7 +205,7 @@
       }
       if (d.keyword) props.keyword = d.keyword;
       if (d.guard) props.guard = d.guard;
-      const laneScope = { lane: this.resolveLane(d.lane, scope, id) };
+      const laneScope = { lane: this.resolveLane(d.lane || (scope.objectLanes && d.bindings?.roleId), scope, id) };
       if (scope.dims) for (const dim of scope.dims.dims) {
         if (!props.dimensions[dim.name]) props.dimensions[dim.name] = dim.lanes.find(l => !(scope.dimExcluded[dim.name] || []).includes(l));
       }
@@ -475,34 +476,45 @@
       // Resolve an enclosing ordinary partition before declaring dimensions, so the
       // dimension set keeps that partition as its parent.
       if (lanesAttrs.length > 1) for (const at of ast.attrs.filter((a) => a.kind === 'inlane' && a.group && !dimensionNames.has(a.group))) {
-        if (at.names.length !== 1) fail('inlane[...] with several partitions (multiple membership) is not supported; give one partition.');
-        scope.lane = this.findLane(at.names[0], at.group, scope, 'inlane');
+        scope.memberships = at.names.map(name => this.findLane(name, at.group, scope, 'inlane'));
+        scope.lane = scope.memberships[0];
       }
       if (lanesAttrs.length > 1) this.declareDimensions(lanesAttrs, scope);
       else for (const at of lanesAttrs) {
         let names = at.names;
         if (at.object) {
           names = [];
-          for (const d of Object.values(this.ctx.interactions)) {
-            if (d && typeof d === 'object' && d.lane && !names.includes(d.lane)) names.push(d.lane);
+          scope.objectLanes = true;
+          for (const d of [...Object.values(this.ctx.interactions), ...this.ctx.uses]) {
+            const lane = d?.lane || d?.bindings?.roleId;
+            if (lane && !names.includes(lane)) names.push(lane);
           }
           if (!names.length) fail('swimlanes[object] needs "lane" values in the interaction definitions.');
         }
         const parent = at.group ? this.addPartition(at.group, scope.lane).id : scope.lane;
         const lanes = names.map((name) => this.addPartition(name, parent).id);
+        if (at.object) for (const id of lanes) {
+          const lane = this.partitionById.get(id);
+          lane.objectRef = lane.label;
+        }
         scope.groups.push({ name: at.group, lanes });
       }
       for (const at of ast.attrs.filter((a) => a.kind === 'inlane')) {
-        if (at.names.length !== 1) fail('inlane[...] with several partitions (multiple membership) is not supported; give one partition.');
         if (lanesAttrs.length > 1 && at.group && !dimensionNames.has(at.group)) continue;
         const dim = this.dimensionOf(scope, at.group, at.names[0], 'inlane');
         if (dim) {
+          for (const name of at.names.slice(1)) {
+            const other = this.dimensionOf(scope, at.group, name, 'inlane');
+            if (!other || other === dim || scope.dimSelected[other.name] || scope.dimExcluded[other.name]?.includes(name)) fail('Conflicting dimension membership: ' + name);
+            scope.dimSelected[other.name] = name;
+          }
           if ((scope.dimExcluded[dim.name] || []).includes(at.names[0])) fail(`inlane and notinlane name the same partition "${at.names[0]}"`);
           if (scope.dimSelected[dim.name] && scope.dimSelected[dim.name] !== at.names[0]) fail(`inlane selects both "${scope.dimSelected[dim.name]}" and "${at.names[0]}" in dimension "${dim.name}"`);
           scope.dimSelected[dim.name] = at.names[0];
           continue;
         }
-        scope.lane = this.findLane(at.names[0], at.group, scope, 'inlane');
+        scope.memberships = at.names.map(name => this.findLane(name, at.group, scope, 'inlane'));
+        scope.lane = scope.memberships[0];
       }
       for (const at of ast.attrs.filter((a) => a.kind === 'notinlane')) {
         const dimNames = at.names.map((name) => this.dimensionOf(scope, at.group, name, 'notinlane'));
@@ -519,7 +531,7 @@
         const group = [...scope.groups].reverse().find((g) => !at.group || g.name === at.group);
         if (!group) fail('notinlane[...] needs an enclosing swimlanes[...]');
         for (const name of at.names) this.findLane(name, at.group, scope, 'notinlane');
-        if (scope.lane && at.names.includes(this.partitionById.get(scope.lane).label)) fail('inlane and notinlane name the same partition');
+        if ((scope.memberships || [scope.lane]).some(id => id && group.lanes.includes(id) && at.names.includes(this.partitionById.get(id).label))) fail('inlane and notinlane name the same partition');
         scope.excludes.push({ group, names: at.names });
       }
       if (ast.attrs.some((a) => a.kind === 'activityFinal')) scope.activityFinal = true;

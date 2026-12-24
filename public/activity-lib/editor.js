@@ -308,7 +308,8 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     const shown = M.foldRegions(view ? visibleDocument(doc, view) : doc);
     let drawing = '';
     try {
-      const model = view || shown !== doc ? UML.toPadModel(shown, e => M.edgePoints(shown, e)) : M.toDrawing(doc);
+      const drawOptions = { structureNames:opts.structureNames?.() };
+      const model = view || shown !== doc ? UML.toPadModel(shown, e => M.edgePoints(shown, e), drawOptions) : M.toDrawing(doc, drawOptions);
       drawing = UML.drawingMarkup(model);
     } catch (err) { console.error(err); drawing = ''; toast('繪圖錯誤：' + err.message, 5000); }
     const frames = HU.frames(doc, view);
@@ -417,7 +418,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
   // ----------------------------------------------------------- export --
   function exportJSON() { download(ST.safeName(state.name) + '.json', JSON.stringify(M.serialize(state.doc), null, 2), 'application/json'); }
   function exportSVGText() {
-    const text = UML.exportSVG(M.toDrawing(state.doc), state.name);
+    const text = UML.exportSVG(M.toDrawing(state.doc, { structureNames:opts.structureNames?.() }), state.name);
     const frames = HU.frameMarkup(HU.frames(state.doc), true);
     return frames ? text.replace(/<\/svg>$/, `<g class="hierarchies">${frames}</g></svg>`) : text;
   }
@@ -912,7 +913,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     if (s && ['node','edge','region','lane'].includes(s.kind)) {
       const item = doc[s.kind + 's'].find(x => x.id === s.id);
       const extras = {
-        node: 'ref behavior operation bindings signal payload target event time exception actionKind feature association ends parameter parameterDirection selection decisionInput streaming rateKind rate units dimensions excluded',
+        node: 'ref behavior operation bindings signal payload target event time exception actionKind feature association ends parameter parameterDirection selection decisionInput streaming rateKind rate units memberships dimensions excluded',
         edge: 'weight probability selection transformation sourceType resultType decisionInputFlow rateKind rate units',
         region: item?.kind === 'interruptible' ? 'regionInterrupt' : 'structuredKind mode setup test body testPosition variables clauses results',
         lane: 'allocation',
@@ -926,6 +927,9 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
         return '<div class="row"><label>' + k + '</label>' + control + '</div>';
       };
       if (item) {
+        if (s.kind === 'lane') for (const parent of item.ancestors || []) {
+          h += '<div class="row"><label>群組 ' + esc(parent.id) + '</label><input type="text" data-parent-id="' + esc(parent.id) + '" value="' + esc(parent.name) + '"></div>';
+        }
         if (s.kind === 'region') h += '<button data-cmd="fold-region">' + (item.collapsed ? '展開區域' : '收合區域') + '</button>';
         if (s.kind === 'node' && item.ref && opts.getLibrary?.()?.processes.some(p => p.id === item.targetProcessId || p.name === item.ref)) {
           h += '<button data-cmd="open-ref">開啟參照 · ' + esc(item.ref) + '</button>';
@@ -975,6 +979,16 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     if (s.kind === 'region' && f === 'label') { M.updateRegion(state.doc, s.id, { label: e.target.value }); afterChange(); }
   });
   propsBox.addEventListener('change', e => {
+    const parentId = e.target.dataset.parentId;
+    if (parentId && state.sel?.kind === 'lane') {
+      mutate(() => {
+        for (const lane of state.doc.lanes) for (const parent of lane.ancestors || []) {
+          if (parent.id === parentId) parent.name = e.target.value;
+        }
+      });
+      fieldBefore = snapshot();
+      return;
+    }
     const key = e.target.dataset.model;
     if (!key || !state.sel) return;
     const before = snapshot();

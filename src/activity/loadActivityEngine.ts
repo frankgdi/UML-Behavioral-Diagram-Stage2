@@ -15,6 +15,7 @@ type ActivityView = Extract<Working, { kind: 'activity' }>;
 
 export interface ActivityEditorOptions {
   frame?: ReturnType<typeof import('../shared/namedViews/framing').createCanvasFraming>;
+  structureNames?: () => Map<string, string>;
   getLibrary?: () => import("../shared/libraries/model").Library | undefined;
   onNewDocument?: () => void;
   isActive?: () => boolean;

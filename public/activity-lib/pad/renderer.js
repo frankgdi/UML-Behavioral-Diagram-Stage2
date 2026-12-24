@@ -125,18 +125,23 @@
     if (m.activityFrame) parts.push('<rect ' + attrs({ ...m.activityFrame, ...line, 'data-activity-frame':'true' }) + '/>');
     // partitions (swimlanes)
     parts.push('<g data-layer="partitions">');
-    for (let i = 0; i < m.partitions.length;) {
-      const p = m.partitions[i++];
-      if (!p.parentId) continue;
-      let width = p.w;
-      while (i < m.partitions.length && m.partitions[i].parentId === p.parentId) width += m.partitions[i++].w;
-      parts.push('<rect ' + attrs({ x:p.x, y:p.y-24, width, height:24, ...line, 'data-parent':p.parentId }) + '/>' +
-        text(p.x + width/2, p.y-12, p.parentLabel || p.parentId, { bold:true }));
+    const levels = Math.max(0, ...m.partitions.map(p => p.ancestors?.length || 0));
+    for (let depth = 0; depth < levels; depth++) {
+      for (let i = 0; i < m.partitions.length;) {
+        const p = m.partitions[i++], parent = p.ancestors?.[depth];
+        if (!parent) continue;
+        let width = p.w;
+        while (i < m.partitions.length && m.partitions[i].ancestors?.[depth]?.id === parent.id) width += m.partitions[i++].w;
+        const y = p.y - 24 * (levels - depth);
+        parts.push('<rect ' + attrs({ x:p.x, y, width, height:24, ...line, 'data-parent':parent.id }) + '/>' +
+          text(p.x + width/2, y+12, parent.name, { bold:true }));
+      }
     }
     for (const p of m.partitions) {
-      parts.push(`<g ${attrs({ 'data-partition': p.id })}><rect ${attrs({ x: p.x, y: p.y, width: p.w, height: p.h, fill: 'none', stroke: STYLE.stroke, 'stroke-width': STYLE.strokeWidth })}/>` +
+      const allocation = p.allocation ? text(p.x + p.w/2, p.y + 8, '«allocate» ' + p.target, { size:11 }) : '';
+      parts.push(`<g ${attrs({ 'data-partition': p.id, 'data-allocation':p.allocation })}><rect ${attrs({ x: p.x, y: p.y, width: p.w, height: p.h, fill: 'none', stroke: STYLE.stroke, 'stroke-width': STYLE.strokeWidth })}/>` +
         `<path ${attrs({ d: `M${fmt(p.x)} ${fmt(p.y + p.headerH)}H${fmt(p.x + p.w)}`, ...line })}/>` +
-        text(p.x + p.w / 2, p.y + Math.min(p.headerH, 30) / 2, p.label, { bold: true }) + '</g>');
+        allocation + text(p.x + p.w / 2, p.y + (p.allocation ? 22 : Math.min(p.headerH, 30) / 2), p.label, { bold:true, size:p.allocation ? 12 : STYLE.fontSize }) + '</g>');
     }
     parts.push('</g>');
 

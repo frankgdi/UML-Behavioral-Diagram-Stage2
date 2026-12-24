@@ -199,3 +199,31 @@ it('condition references are not interrupt designations',()=>{
   expect(doc.edges.filter(e=>e.kind==='interrupt').map(e=>e.id)).toEqual(['e3']);
   expect(doc.nodes.find(n=>n.usageId==='cancel').triggers[0].observedEdge).toBe('e2');
 });
+
+it('resolves object lanes from usage roles after a structure rename',()=>{
+  const ex = U.libraryExample(library,'P2');
+  const pa = '([swimlanes[object]]: ' + ex.pa + ')';
+  const doc = project(pa,ex.context);
+  const render = name => U.exportSVG(M.toDrawing(doc,{structureNames:new Map([['left',name]])}));
+  expect(render('Producer')).toContain('Producer');
+  expect(render('Warehouse')).toContain('Warehouse');
+  expect(doc.lanes.find(l=>l.id===doc.nodes.find(n=>n.usageId==='S3').lane).objectRef).toBe('left');
+});
+it('keeps two nested parent identities distinct from captions',()=>{
+  const pa='([swimlanes["A","B"]]: ([inlane["A"]]: ([swimlanes["C","D"]]: ([inlane["C"]]: ([swimlanes["E","F"]]: ([inlane["E"]]: i1) >> ([inlane["F"]]: i2))) >> ([inlane["D"]]: i3))) >> ([inlane["B"]]: i4))';
+  const doc=project(pa,{});
+  const ids=doc.lanes.find(l=>l.name==='E').ancestors.map(a=>a.id);
+  expect(ids).toHaveLength(2);
+  const next=regenerate(doc,d=>{
+    for(const lane of d.lanes) for(const a of lane.ancestors) if(a.id===ids[1]) a.name='Inner';
+  });
+  expect(next.lanes.find(l=>l.name==='F').ancestors.map(a=>a.id)).toEqual(ids);
+  expect(svg(next)).toContain('Inner');
+});
+it('retains explicit simultaneous ordinary memberships and rejects conflicting exclusions',()=>{
+  const pa='([swimlanes["A","B"]]: ([inlane["A","B"]]: i1))';
+  const doc=project(pa,{});
+  const next=regenerate(doc,d=>{d.nodes[0].label='Shared';});
+  expect(next.nodes[0].memberships).toEqual(['p1','p2']);
+  expect(()=>project(pa.replace('inlane["A","B"]','inlane["A","B"],notinlane["B"]'),{})).toThrow(/same partition/);
+});

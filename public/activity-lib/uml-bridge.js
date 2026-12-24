@@ -29,7 +29,7 @@
 
   const clone = o => JSON.parse(JSON.stringify(o));
   const isNum = v => typeof v === 'number' && Number.isFinite(v);
-  const UML_FIELDS = ['branchKind','weakSequence','combinedFork','interactionId','usageRecordId','conditionId','triggers','wrapper','operationRefId','signalRefId','targetProcessId','usageId','occurrence','objectId','dimensions','excluded','ref','operation','behavior','bindings','signal','payload','target','event','time','actionKind','feature','association','ends','parameter','parameterDirection','streaming','rate','units','rateKind','selection','decisionInput','state', 'keyword', 'joinSpec', 'orientation'];
+  const UML_FIELDS = ['branchKind','weakSequence','combinedFork','interactionId','usageRecordId','conditionId','triggers','wrapper','operationRefId','signalRefId','targetProcessId','usageId','occurrence','objectId','memberships','dimensions','excluded','ref','operation','behavior','bindings','signal','payload','target','event','time','actionKind','feature','association','ends','parameter','parameterDirection','streaming','rate','units','rateKind','selection','decisionInput','state', 'keyword', 'joinSpec', 'orientation'];
 
   // ================================================================ sizes --
   /** PrettyAD node (centre coordinates) for a document node (top-left coordinates). */
@@ -193,7 +193,8 @@
     const visibleLanes = !(lanes.length === 1 && lanes[0].implicit);
     if (visibleLanes && !opts.noLanes) {
       for (const l of lanes) {
-        model.partitions.push({ parentId:l.parentId, parentLabel:l.parentLabel, id: 'lane·' + l.id, label: fitText((l.allocation ? "«allocate» " + l.allocation + " " : "") + l.name, l.width - 44), x: l.x, y: 0, w: l.width, h: l.height, headerH: HEADER });
+        const target = opts.structureNames?.get(l.allocation) || l.allocation;
+        model.partitions.push({ ancestors:l.ancestors, allocation:l.allocation, target, parentId:l.parentId, id: 'lane·' + l.id, label: fitText((l.objectRef && l.name === l.objectRef && opts.structureNames?.get(l.objectRef)) || l.name, l.width - 44), x: l.x, y: 0, w: l.width, h: l.height, headerH: HEADER });
       }
     }
     for (const e of doc.edges) {
@@ -290,7 +291,6 @@
     const parts = model.partitions || [];
     const byId = new Map(parts.map(p => [p.id, p]));
     const hasChild = new Set(parts.filter(p => p.parent).map(p => p.parent));
-    const pathName = p => { const names = []; for (let q = p; q; q = q.parent ? byId.get(q.parent) : null) names.unshift(q.label); return names.join(' / '); };
     let leaves = parts.filter(p => !hasChild.has(p.id));
     if (positioned && leaves.every(p => isNum(p.x))) leaves = leaves.slice().sort((a, b) => a.x - b.x);
     const leafOf = new Map();
@@ -301,7 +301,11 @@
       leafOf.set(p.id, q ? q.id : p.id);
     }
 
-    const lanes = leaves.map(p => ({ id: p.id, name: pathName(p), parentId: p.parent || undefined, parentLabel: p.parent ? pathName(byId.get(p.parent)) : undefined }));
+    const lanes = leaves.map(p => {
+      const ancestors = [];
+      for (let q = byId.get(p.parent); q; q = byId.get(q.parent)) ancestors.unshift({ id:q.id, name:q.label });
+      return { id:p.id, name:p.label, objectRef:p.objectRef, parentId:p.parent || undefined, ancestors };
+    });
     const implicit = !lanes.length;
     if (implicit) lanes.push({ id: 'main', name: '', implicit: true });
 
@@ -418,10 +422,10 @@
   // Store only semantic changes, keyed by generated identity. Routes, dimensions
   // of shapes and viewport state are deliberately never projection inputs.
   const fields = {
-    nodes: 'type label lane pins objectType state keyword joinSpec ref targetProcessId interaction exception behavior bindings signal payload target event time operation actionKind feature association ends parameter parameterDirection streaming rate rateKind units selection decisionInput dimensions excluded',
+    nodes: 'type label lane pins objectType state keyword joinSpec ref targetProcessId interaction exception behavior bindings signal payload target event time operation actionKind feature association ends parameter parameterDirection streaming rate rateKind units selection decisionInput memberships dimensions excluded',
     edges: 'from to kind sourcePin targetPin label constraint name weight probability selection transformation sourceType resultType decisionInputFlow rate rateKind units',
     regions: 'structuredKind kind label members pins mode regionInterrupt setup test body testPosition variables clauses results',
-    lanes: 'name order allocation parentId',
+    lanes: 'name order allocation parentId ancestors',
     notes: 'text attachTo',
   };
   const allowed = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.split(' ')]));
