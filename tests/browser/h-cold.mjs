@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {preview} from 'vite';
+import {readFile} from 'node:fs/promises';
+const server=await preview({preview:{host:'127.0.0.1',port:0}});
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
+try {
+ const p=await browser.newPage({viewport:{width:1700,height:1073}});
+ const errors=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ p.on('console',e=>{if(e.type()==='error')errors.push(e.text())});
+ p.on('dialog',d=>d.accept());
+ p.setDefaultTimeout(15000);
+ let release,blocked=false;
+ const gate=new Promise(resolve=>{release=resolve});
+ await p.route('**/activity-lib/editor.js',async r=>{blocked=true;await gate;await r.continue()});
+ const path='examples/named-views/final/Final.project.json';
+ const fixture=JSON.parse(await readFile(path,'utf8'));
+ await p.goto('http://127.0.0.1:'+server.httpServer.address().port,{waitUntil:'domcontentloaded'});
+ await p.waitForRequest('**/activity-lib/editor.js',{timeout:3000}).catch(()=>assert.ok(blocked));
+ await p.getByLabel('Open File (Smart)').setInputFiles(path);
+ assert.ok(blocked);
+ release();
+ console.log(await p.locator('.global-banner').first().innerText());
+ await p.locator('.global-banner').filter({hasText:'Opened project'}).waitFor();
+ const [file]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'Save Project',exact:true}).click()]);
+ const saved=JSON.parse(await readFile(await file.path(),'utf8'));
+ assert.deepEqual(saved,fixture);
+ assert.deepEqual(errors,[]);
+ console.log('PASS gated Activity startup, exact Final project with',saved.views.length,'views, console and page clean');
+}finally{await browser.close();await server.close()}

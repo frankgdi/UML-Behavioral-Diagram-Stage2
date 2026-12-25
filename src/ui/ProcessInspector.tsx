@@ -137,7 +137,12 @@ export function ProcessInspector({ initialTarget, loadCurrent, onGenerated, libr
           onGenerated(generateProcessDiagram(adModel, 'activity'));
         }
       } else {
-        onGenerated(generateProcessDiagram({...model,context:{...model.context,...opts}}, kinds[target]));
+        // Checker options project definitions to kind/source. A submachine also needs its own records.
+        const context = { ...model.context, ...opts };
+        if (target === 'SMD' && model.context.definitions) {
+          context.definitions = { ...opts.definitions, ...model.context.definitions as CheckOptions['definitions'] };
+        }
+        onGenerated(generateProcessDiagram({ ...model, context }, kinds[target]));
       }
     } catch (e) { setNotice(e instanceof Error ? e.message : String(e)); }
   }

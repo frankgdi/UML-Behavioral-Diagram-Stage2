@@ -13,7 +13,7 @@ const demo = await readFile(demoFile);
 let browser;
 
 try {
-  browser = await chromium.launch({ channel: process.env.O3_BROWSER_CHANNEL || 'msedge', headless: true });
+  browser = await chromium.launch({ ...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {channel:process.env.O3_BROWSER_CHANNEL || 'msedge'}), headless:true });
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   page.setDefaultTimeout(5000);
   await page.goto('http://127.0.0.1:' + address.port);

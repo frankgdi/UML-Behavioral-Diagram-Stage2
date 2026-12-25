@@ -144,7 +144,7 @@ async function verifyAppUnmount() {
 }
 
 try {
-  browser = await chromium.launch({ channel: process.env.O3_BROWSER_CHANNEL || 'msedge', headless: true });
+  browser = await chromium.launch({ ...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {channel:process.env.O3_BROWSER_CHANNEL || 'msedge'}), headless:true });
 
   await scenario('SMD Delete, Backspace and Escape', async ({ workspace, loadSmd, press, save }) => {
     for (const key of ['Delete', 'Backspace']) {
@@ -400,7 +400,8 @@ try {
         .map(script => '<script src="' + script.src + '"></script>').join('');
       const styles = [...document.querySelectorAll('link[rel="stylesheet"]')]
         .map(link => '<link rel="stylesheet" href="' + link.href + '">').join('');
-      frame.srcdoc = styles + document.querySelector('.activity-workspace').outerHTML + scripts
+      frame.srcdoc = styles + document.querySelector('.activity-workspace').outerHTML
+        + '<script>window.UMLLayoutCore=parent.UMLLayoutCore;window.AFIActivityHierarchy=parent.AFIActivityHierarchy;window.UMLInteraction=parent.UMLInteraction;window.PrettyAD={processAlgebraSyntax:parent.PrettyAD.processAlgebraSyntax,importPartitions:parent.PrettyAD.importPartitions};</script>' + scripts
         + '<script>window.editor = mountActivityEditor(document.querySelector(".activity-workspace"));</script>';
       document.body.append(frame);
     });

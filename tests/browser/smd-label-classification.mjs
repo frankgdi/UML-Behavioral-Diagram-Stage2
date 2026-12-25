@@ -7,7 +7,7 @@ const { chromium } = createRequire(import.meta.url)('playwright-core');
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 let browser;
 try {
-  browser = await chromium.launch({ channel: process.env.O3_BROWSER_CHANNEL || 'msedge', headless: true });
+  browser = await chromium.launch({ ...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {channel:process.env.O3_BROWSER_CHANNEL || 'msedge'}), headless:true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
   await page.goto('http://127.0.0.1:' + server.httpServer.address().port);
 
@@ -77,7 +77,7 @@ try {
   assert.notEqual(afterStyle.meta.sourceStale, true, 'Changing font weight must keep the PA source usable.');
 
   await labelControls.getByRole('button', { name: /Format Label/ }).click();
-  await format.getByLabel(/自動（每個動作/).uncheck();
+  await format.getByLabel(/Automatic: one action per line/).uncheck();
   await format.getByLabel(/條件之後換行/).check();
   await format.getByRole('button', { name: '完成' }).click();
   const afterBreaks = await save();

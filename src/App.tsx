@@ -16,6 +16,7 @@ import type { NamedView, ProjectV2, Session } from './shared/namedViews/types';
 import { applyWorking, NamedViews } from './ui/NamedViews';
 import { ImportView } from './ui/ImportView';
 import { InteractionOverviewWorkspace } from './ui/InteractionOverviewWorkspace';
+import { loadActivityEngine } from './activity/loadActivityEngine';
 import { ActivityWorkspace, type ActivityWorkspaceHandle } from './ui/ActivityWorkspace';
 import { StructureProvider, SharedBlockDefinitionWorkspace, SharedInternalBlockWorkspace } from './ui/mns/SharedWorkspaces.jsx';
 import type { StructureHandle } from './ui/mns/structureContext';
@@ -252,6 +253,10 @@ export function App({ preview = null }: { preview?: DiagramConversion | null } =
         return;
       }
       if (isProjectFile(parsed)) {
+        // The workspace registers its mount callback on this promise during startup.
+        // A project may include Activity revisions even when another tab is active.
+        await loadActivityEngine();
+        if (request !== openFileSequence.current) return;
         const prepared = prepare(parsed);
         if (!window.confirm(session.status === 'dirty'
           ? '視圖或暫存工作尚未儲存。開啟其他專案會取代目前內容。確定繼續？'

@@ -7,7 +7,7 @@ const { chromium } = createRequire(import.meta.url)('playwright-core');
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 let browser;
 try {
-  browser = await chromium.launch({ channel: process.env.O3_BROWSER_CHANNEL || 'msedge', headless: true });
+  browser = await chromium.launch({ ...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {channel:process.env.O3_BROWSER_CHANNEL || 'msedge'}), headless:true });
   const context = await browser.newContext({ viewport: { width: 1500, height: 1100 }, acceptDownloads: true });
   const page = await context.newPage();
   const errors = [];
@@ -83,12 +83,12 @@ try {
   await button('Fit to View').click();
   await openMenu(ref);
   const [child] = await Promise.all([context.waitForEvent('page'),page.getByRole('button',{name:'Open in New Window',exact:true}).click()]);
-  await child.getByText('Referenced from: ProcessOrder',{exact:true}).waitFor();
-  const toggle=child.getByLabel('Show External Context'); await toggle.uncheck();
-  assert.equal(await child.getByText('Referenced from: ProcessOrder',{exact:true}).count(),0);
+  await child.getByRole('region',{name:'引用上下文'}).getByText('Referenced from: ProcessOrder',{exact:true}).waitFor();
+  const toggle=child.getByRole('region',{name:'引用上下文'}).getByLabel('Show External Context'); await toggle.uncheck();
+  assert.equal(await child.getByRole('region',{name:'引用上下文'}).getByText('Referenced from: ProcessOrder',{exact:true}).count(),0);
   await toggle.check();
   await child.locator('.sequence-workspace').getByRole('button',{name:'Save to Browser',exact:true}).click();
-  await child.reload(); await child.getByText('Referenced from: ProcessOrder',{exact:true}).waitFor();
+  await child.reload(); await child.getByRole('region',{name:'引用上下文'}).getByText('Referenced from: ProcessOrder',{exact:true}).waitFor();
   await child.close();
   const after=await save(); for(const field of ['lifelines','messages','fragments','references','interactionDefinitions']) assert.deepEqual(after[field],initial[field]);
   await button('Save to Browser').click(); await page.reload();

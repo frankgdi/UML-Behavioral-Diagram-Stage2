@@ -38,7 +38,7 @@ with sync_playwright() as p:
         pt = pg.evaluate('''hid => {
           const r = document.querySelector(`.activity-workspace #canvas .hierarchy-hit[data-id="${hid}"]`).getBoundingClientRect();
           const cands = [];
-          for (let f = 0.1; f < 0.95; f += 0.05) cands.push([r.left + 6, r.top + r.height * f], [r.right - 6, r.top + r.height * f], [r.left + r.width * f, r.bottom - 6], [r.left + r.width * f, r.top + 6]);
+          for (let f = 0.1; f < 0.95; f += 0.05) cands.push([r.left + 1, r.top + r.height * f], [r.right - 1, r.top + r.height * f], [r.left + r.width * f, r.bottom - 1], [r.left + r.width * f, r.top + 1]);
           for (const [x, y] of cands) { const el = document.elementFromPoint(x, y); const t = el && el.closest('[data-kind]'); if (t && t.dataset.kind === 'hierarchy' && t.dataset.id === hid) return [x, y]; }
           return null; }''', hid)
         assert pt, 'no clickable point on frame ' + hid
@@ -50,6 +50,26 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     check('nested sample restores 3 subactivity frames', frames() == 3, str(frames()))
 
+    # Display operations must not rewrite graph identity or manual geometry.
+    def drawing():
+        with pg.expect_download() as event:
+            ws.locator('[data-save-json]').click()
+        data = json.loads(event.value.path().read_text())
+        return {k: data[k] for k in ('nodes', 'edges', 'hierarchies')}
+    baseline = drawing()
+    depth = ws.locator('#activity-depth')
+    for n in ('1','2','3','4',''):
+        depth.select_option(n)
+        counts = (frames(), ws.locator('#canvas .node-hit').count())
+        check('depth '+(n or 'unlimited'), counts == {'1':(2,1),'2':(3,1)}.get(n,(3,5)), str(counts))
+    outer_id = ws.locator('.hierarchy-hit').first.get_attribute('data-id')
+    for command in ('toggle','toggle','locate'):
+        pg.mouse.click(*frame_top(outer_id),button='right')
+        label = menu_items()[4 if command=='toggle' else 5]
+        ws.locator('.hierarchy-menu button').nth(4 if command=='toggle' else 5).click()
+        check(label, frames()==(1 if label.startswith('Collapse') else 3))
+    ws.locator('[data-action=hierarchy-back]').click()
+    check('focus and back preserve nodes, routes and hierarchy', frames()==3 and drawing()==baseline)
     # 2. left-click a frame -> existing props panel shows the subactivity
     ids = ws.locator('#canvas .hierarchy-hit').evaluate_all('els => els.map(e => e.dataset.id)')
     outer = ids[0]

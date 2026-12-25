@@ -3,8 +3,8 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
-const out = 'test-evidence/ibd'; await mkdir(out, { recursive: true });
-const browser = await chromium.launch({ headless: true });
+const out = 'test-evidence/ibd-task'; await mkdir(out, { recursive: true });
+const browser = await chromium.launch({executablePath:process.env.CHROME_PATH, headless: true });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
 const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/favicon.ico') && errors.push(m.text())); page.on('dialog', (d) => d.accept());
 const step = (s) => console.log('ok -', s);
@@ -123,6 +123,7 @@ try {
   // Reload in a clean page.
   const fresh = await browser.newPage({ viewport: { width: 1600, height: 1000 } }); fresh.on('pageerror', (e) => errors.push(e.message)); fresh.on('dialog', (d) => d.accept());
   await fresh.goto('http://127.0.0.1:5173', { waitUntil: 'networkidle' });
+  await fresh.locator('.activity-workspace #canvas .hits').first().waitFor({state:'attached'});
   await fresh.locator('.app-header input[type=file]').setInputFiles(out + '/p.json');
   const fi = fresh.getByRole('region', { name: 'Shared IBD workspace' });
   await fi.getByRole('button', { name: /^Part logger : / }).waitFor();

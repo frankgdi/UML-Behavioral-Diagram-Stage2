@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.AFO_PLAYWRIGHT_PATH || 'playwright-core');
 const root = new URL('../../',import.meta.url);
-const paths = new Set(['/src/sequence/editor/interactionModal.js','/src/sequence/shared/fragmentProperties.js','/src/sequence/editor/editor.css']);
+const paths = new Set(['/src/sequence/features/hierarchy/fields.js','/src/sequence/editor/interactionModal.js','/src/sequence/shared/fragmentProperties.js','/src/sequence/editor/editor.css']);
 const server = createServer(async (req,res)=>{
   try {
     if (req.url === '/') {
@@ -62,9 +62,9 @@ try {
     lifelines:[{id:'a',label:'A'},{id:'b',label:'B'}],
     onSave:patch=>window.lastPatch=patch,
   }));
-  assert.equal(await page.getByLabel('Bind f (f)',{exact:true}).inputValue(),'a');
+  assert.equal(await page.locator('label').filter({hasText:'Bind f (f)'}).locator('select').inputValue(),'a');
   await page.getByLabel('Target interaction definition').selectOption('Other');
-  await page.getByLabel('Bind X (x)',{exact:true}).selectOption('b');
+  await page.locator('label').filter({hasText:'Bind X (x)'}).locator('select').selectOption('b');
   await page.getByRole('button',{name:'Update Ref',exact:true}).click();
   assert.deepEqual(await page.evaluate(()=>window.lastPatch),{label:'Pay',targetDiagramId:'Other',participantBindings:{x:'b'}});
   console.log('PASS: reference definition selector and per-participant binding controls');

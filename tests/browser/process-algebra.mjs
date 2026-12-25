@@ -19,7 +19,7 @@ const readJson = async (path) => JSON.parse(await readFile(new URL(path, import.
 let browser;
 try {
   if (dev) await server.listen();
-  browser = await chromium.launch({ channel: process.env.O3_BROWSER_CHANNEL || 'chrome', headless: true });
+  browser = await chromium.launch({ ...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {channel:process.env.O3_BROWSER_CHANNEL || 'chrome'}), headless:true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
   page.setDefaultTimeout(10_000);
   const errors = [];

@@ -6,7 +6,7 @@ import { createServer, preview } from 'vite';
 const { chromium } = createRequire(import.meta.url)('playwright-core');
 const host = '127.0.0.1';
 const workflow = await readFile(new URL('../../src/sequence/pretty/workflow.json', import.meta.url));
-const browser = await chromium.launch({ channel: process.env.O3_BROWSER_CHANNEL || 'msedge', headless: true });
+const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {channel:process.env.O3_BROWSER_CHANNEL || 'msedge'}), headless:true });
 
 async function checkWorkspace(server) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });

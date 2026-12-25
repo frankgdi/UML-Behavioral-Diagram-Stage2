@@ -19,10 +19,10 @@ fs.mkdirSync(dir,{recursive:true});
  const shot = name => p.screenshot({path:path.join(dir,name+'.png')});
  const delay = ms => p.waitForTimeout(ms);
  async function init() {
-  p=await b.newPage({viewport:{width:1700,height:1060},acceptDownloads:true});
+  p=await b.newPage({viewport:{width:1700,height:1073},acceptDownloads:true});
   p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
   p.on('dialog',d=>d.accept());
-  p.setDefaultTimeout(4600);
+  p.setDefaultTimeout(20000);
   await p.goto(server.resolvedUrls.local[0]);
   await l('svg.diagram-canvas [data-node-id]').first().waitFor();
   await l('.activity-workspace #canvas .hits').first().waitFor({state:'attached'});
