@@ -66,9 +66,9 @@ function collectAstReferences(node: ProcessNode, names: Set<string>): void {
 }
 
 /** Names referenced through `ref X` or `behavior[ref X]` in an equation body. */
-function referencedNames(body: string): Set<string> {
+function referencedNames(body: string, allowRecordedPrecedence?: boolean): Set<string> {
   const names = new Set<string>();
-  const parsed = parseProcess(body);
+  const parsed = parseProcess(body, allowRecordedPrecedence);
   if (parsed.ast) {
     collectAstReferences(parsed.ast, names);
     return names;
@@ -115,7 +115,7 @@ export function checkProcessDocument(source: string, target: ProcessTarget, opti
   const referencedByOther = new Set<string>();
   for (const equation of equations) {
     const refs = new Set<string>();
-    for (const name of referencedNames(equation.body)) {
+    for (const name of referencedNames(equation.body, options.allowRecordedPrecedence)) {
       if (defined.has(name)) {
         refs.add(name);
         if (name !== equation.name) referencedByOther.add(name);
@@ -208,7 +208,7 @@ export function expandRecordedReferences(source: string, options: CheckOptions):
   const pending = new Set<string>();
   for (let i = 0; i < headers.length; i++) {
     const body = source.slice(headers[i].end, headers[i + 1]?.index ?? source.length);
-    for (const name of referencedNames(body)) pending.add(name);
+    for (const name of referencedNames(body, options.allowRecordedPrecedence)) pending.add(name);
   }
   const additions: string[] = [];
   for (const name of pending) {
@@ -219,7 +219,7 @@ export function expandRecordedReferences(source: string, options: CheckOptions):
     if (!/^[A-Za-z_][A-Za-z_0-9]*$/.test(name) || findEquationHeaders(definition.source).length) continue;
     additions.push(`${name} = ${definition.source}`);
     declared.add(name);
-    for (const nested of referencedNames(definition.source)) pending.add(nested);
+    for (const nested of referencedNames(definition.source, options.allowRecordedPrecedence)) pending.add(nested);
   }
   return [source, ...additions].join('\n');
 }

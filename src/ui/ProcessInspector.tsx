@@ -87,7 +87,7 @@ export function ProcessInspector({ initialTarget, loadCurrent, onGenerated, libr
     const defKind = target === 'IOD' ? 'SD' : target;
     const definitions = Object.fromEntries(library.processes.flatMap(row => typeof row.expression === 'string' && row.name
       ? [[row.name, { kind: defKind, source: row.expression } as const]] : []));
-    return { ...local, definitions: { ...definitions, ...local.definitions } };
+    return { ...local, allowRecordedPrecedence: project?.source === source, definitions: { ...definitions, ...local.definitions } };
   }
   function check() {
     try {
@@ -117,6 +117,7 @@ export function ProcessInspector({ initialTarget, loadCurrent, onGenerated, libr
         name: project?.name ?? 'Process', source, context: contextText.trim() ? JSON.parse(contextText) as Record<string, unknown> : project?.context ?? {},
       };
       const opts = options();
+      const syntax = { allowRecordedPrecedence: opts.allowRecordedPrecedence };
       if (target === 'AD') {
         if (!window.ActivityUML) await loadActivityEngine();
         if (!window.ActivityUML) throw new Error('Activity diagram engine is unavailable.');
@@ -126,7 +127,7 @@ export function ProcessInspector({ initialTarget, loadCurrent, onGenerated, libr
         try {
           const { input: diagram, projection } = generateActivityProjection(adModel, 'smart', window.ActivityUML, {
             checked,
-            sharedNamedPreview: () => JSON.parse(generateProcessDiagram(adModel, 'activity').file) as ActivityEditorInput,
+            sharedNamedPreview: () => JSON.parse(generateProcessDiagram(adModel, 'activity', syntax).file) as ActivityEditorInput,
           });
           onGenerated({
             kind: 'activity', name: model.name, activityProjection: projection,
@@ -134,7 +135,7 @@ export function ProcessInspector({ initialTarget, loadCurrent, onGenerated, libr
           });
         } catch (adError) {
           if (hasNativeAdContext) throw adError;
-          onGenerated(generateProcessDiagram(adModel, 'activity'));
+          onGenerated(generateProcessDiagram(adModel, 'activity', syntax));
         }
       } else {
         // Checker options project definitions to kind/source. A submachine also needs its own records.
@@ -142,7 +143,7 @@ export function ProcessInspector({ initialTarget, loadCurrent, onGenerated, libr
         if (target === 'SMD' && model.context.definitions) {
           context.definitions = { ...opts.definitions, ...model.context.definitions as CheckOptions['definitions'] };
         }
-        onGenerated(generateProcessDiagram({ ...model, context }, kinds[target]));
+        onGenerated(generateProcessDiagram({ ...model, context }, kinds[target], syntax));
       }
     } catch (e) { setNotice(e instanceof Error ? e.message : String(e)); }
   }
@@ -156,6 +157,7 @@ export function ProcessInspector({ initialTarget, loadCurrent, onGenerated, libr
           setProcessId(id);
           setProcessName(definition?.name ?? '');
           if (!definition) return;
+          setProject(null);
           setSource(String(definition.expression));
           setContextText(JSON.stringify(definition.context ?? {}, null, 2));
           setResult(null);

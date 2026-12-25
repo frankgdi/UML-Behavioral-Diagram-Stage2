@@ -41,10 +41,12 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
   };
   // Group I&P subactivity hierarchies (pure logic + scoped UI on top of this editor)
   const HL = window.ActivityHierarchy;
+  let navigation;
   const HU = window.ActivityHierarchyUI.create({
-    rootEl, svg, state, isActive, infoAt, selected, select, render, renderProps, fit, mutate, toast, save,
+    rootEl, svg, state, navigation:()=>navigation, isActive, infoAt, selected, select, render, renderProps, fit, mutate, toast, save,
   });
 
+  navigation=window.ActivityNavigation({svg,state,HU,render,toast});
   // ------------------------------------------------------------ utils --
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const r1 = v => Math.round(v * 10) / 10;
@@ -423,6 +425,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
       `<g class="hits">${hitMarkup(shown, frames)}</g>` +
       `<g class="lane-ui">${laneUiMarkup(doc)}</g>` +
       `<g class="overlay">${overlayMarkup(shown)}</g></g>`;
+    navigation.paint(frames,view);
     svg.setAttribute('class', 'mode-' + state.mode + (state.drag && state.drag.type === 'pan' ? ' panning' : ''));
     $('#zoom-label').textContent = Math.round(v.k * 100) + '%';
     $$('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
@@ -431,7 +434,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     const back = $('[data-action=hierarchy-back]');
     const resetView = $('[data-action=hierarchy-reset-view]');
     if (back) back.disabled = !view?.currentId;
-    if (resetView) resetView.disabled = !view;
+    if (resetView) resetView.disabled = !view && !navigation.active();
     const depth = $('#activity-depth');
     if (depth) {
       const n = view?.state.depth;
@@ -449,6 +452,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     $('[data-action=structured-layout]').hidden = !src;
   }
   function applyView() {
+    navigation.mark();
     const vp = svg.querySelector('#vp');
     const v = state.view;
     if (vp) vp.setAttribute('transform', `translate(${r1(v.x)} ${r1(v.y)}) scale(${v.k})`);
@@ -461,10 +465,10 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     const v = state.view;
     const zoom = window.umlGraphicalEditing?.zoomViewportAt;
     if (zoom) {
-      const next = zoom({ x: v.x, y: v.y, scale: v.k }, { x: mx, y: my }, factor, { min: 0.15, max: 3 });
+      const next = zoom({ x: v.x, y: v.y, scale: v.k }, { x: mx, y: my }, factor, { min: 0.15, max: 128 });
       v.x = next.x; v.y = next.y; v.k = next.scale;
     } else {
-      const k = Math.min(3, Math.max(0.15, v.k * factor));
+      const k = Math.min(128, Math.max(0.15, v.k * factor));
       v.x = mx - (mx - v.x) * k / v.k;
       v.y = my - (my - v.y) * k / v.k;
       v.k = k;
@@ -518,8 +522,9 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
   }
 
   // ----------------------------------------------------------- export --
-  function snapshotForSave() {
+  function snapshotForSave(project = false) {
     const snapshot = M.serialize(M.clone(state.doc));
+    navigation.save(snapshot,project);
     return opts.semantic?.save ? opts.semantic.save(snapshot, state.projection) : snapshot;
   }
   function exportJSON() {
@@ -901,7 +906,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
       return;
     }
     switch (t.kind) {
-      case 'hierarchy': select('hierarchy', t.id); render(); break;
+      case 'hierarchy': navigation.startDrag(t.id,p); select('hierarchy', t.id); render(); break;
       case 'node': {
         const n = M.nodeById(doc, t.id);
         select('node', t.id);
@@ -974,6 +979,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
         }
         requestRender();
         break;
+      case 'collapsed': navigation.drag(d,p); requestRender(); break;
       case 'pan':
         {
           const delta = window.umlGraphicalEditing?.pointerDelta({ x: d.sx, y: d.sy }, { x: e.clientX, y: e.clientY });
@@ -1102,12 +1108,12 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     const v = state.view;
     const zoom = window.umlGraphicalEditing?.zoomViewportAt;
     if (zoom) {
-      const next = zoom({ x: v.x, y: v.y, scale: v.k }, { x: mx, y: my }, Math.exp(-e.deltaY * 0.0015), { min: 0.15, max: 3 });
+      const next = zoom({ x: v.x, y: v.y, scale: v.k }, { x: mx, y: my }, Math.exp(-e.deltaY * 0.0015), { min: 0.15, max: 128 });
       v.x = next.x;
       v.y = next.y;
       v.k = next.scale;
     } else {
-      const k = Math.min(3, Math.max(0.15, v.k * Math.exp(-e.deltaY * 0.0015)));
+      const k = Math.min(128, Math.max(0.15, v.k * Math.exp(-e.deltaY * 0.0015)));
       v.x = mx - (mx - v.x) * k / v.k;
       v.y = my - (my - v.y) * k / v.k;
       v.k = k;
@@ -1124,6 +1130,10 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); exportJSON(); return; }
     if (typing) return;
+    if (document.activeElement===svg && navigation.keyboard(e)) { e.preventDefault(); return; }
+    if (mod && ['+','=','-'].includes(e.key)) {
+      e.preventDefault(); zoomBy(e.key==='-' ? .8 : 1.25); return;
+    }
     if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
     if (e.key === 'Escape') { setMode('select'); return; }
@@ -2639,6 +2649,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     HU.reset();
     HU.resetView();
     state.doc = res.doc;
+    const camera=navigation.load(state.doc);
     state.projection = res.projection ?? null;
     state.name = name || (res.doc.meta && res.doc.meta.name) || 'untitled';
     state.undo = []; state.redo = []; state.sel = null; state.mode = 'select';
@@ -2649,7 +2660,9 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     afterChange();
     clearTimeout(metricsTimer);
     renderMetrics();
+    if(!loadOpts?.work && camera && state.doc.meta.navigationGH.display?.expansion) HU.restoreView(state.doc.meta.navigationGH.display);
     restoreView(loadOpts?.work);
+    if(!loadOpts?.work && camera){state.view=camera;render();}
     if (!quiet) {
       const msg = {
         restored: '已還原儲存的排版（未重新自動排版）',
@@ -2993,6 +3006,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     }
   });
   $('#activity-depth')?.addEventListener('change', e => {
+    navigation.reset();
     HU.changeView({ kind: 'depth', depth: Number(e.target.value) || null });
   });
   const sampleSel = $('#sample-select');
@@ -3070,7 +3084,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     exportProjectSnapshot() {
       if (HU.active()) throw new Error('Accept or reject the current Activity hierarchy edit before saving.');
       if (!state.doc) throw new Error('No Activity diagram is open.');
-      const snapshot = snapshotForSave();
+      const snapshot = snapshotForSave(true);
       snapshot.meta.name = state.name;
       return snapshot;
     },
@@ -3099,6 +3113,7 @@ window.mountActivityEditor = function mountActivityEditor(rootEl, options) {
     },
     destroy() {
       destroyed = true;
+      navigation.destroy();
       HU.destroy();
       clearTimeout(toastTimer);
       clearTimeout(metricsTimer);

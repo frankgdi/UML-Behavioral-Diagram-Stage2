@@ -94,6 +94,28 @@ export function libraryContext(context: Context): Context {
   return {...context,definitions,interactions};
 }
 
+// Structure features carry owner, order and direction. Only validate explicit
+// pin assignments against a published parameter list. A signature string
+// or the absence of a list cannot establish an operation's formal parameters.
+function checkOperationPins(structure: RecordData[], call: Context, pins: Context[]) {
+  const formals = structure.filter(f => f.recordFamily === 'features' && f.kind === 'parameter'
+    && f.ownerId === call.operationRefId && f.state !== 'proposed');
+  if (!formals.length || (!call.argumentPins && !call.resultPin)) return;
+  formals.sort((a,b) => Number(a.order) - Number(b.order));
+  const args = formals.filter(f => f.direction === 'in' || f.direction === 'inout');
+  const results = formals.filter(f => f.direction === 'return');
+  const matches = (id: unknown, formal?: RecordData) => {
+    const pin = pins.find(p => p.id === id);
+    const type = structure.find(d => d.recordFamily === 'definitions' && d.id === formal?.typeId);
+    return !!pin && !!type && (pin.type === type.id || (type.name && pin.type === type.name &&
+      structure.filter(d => d.recordFamily === 'definitions' && d.name === type.name).length === 1));
+  };
+  if (Array.isArray(call.argumentPins) && (args.length !== call.argumentPins.length ||
+      call.argumentPins.some((id,i) => !matches(id,args[i])))) throw Error('Invalid operation argument pin mapping');
+  if (call.resultPin && (results.length !== 1 || !matches(call.resultPin,results[0])))
+    throw Error('Invalid operation return pin mapping');
+}
+
 export function checkLibraryGraph(input: ActivityEditorInput, context: Context) {
   if (context.library === undefined) return;
   const lib = readLibrary(context.library);
@@ -134,6 +156,7 @@ export function checkLibraryGraph(input: ActivityEditorInput, context: Context) 
       if (!target || (['createObject','destroyObject'].includes(String(special.kind)) &&
           target.recordFamily!=='definitions')) throw Error('Invalid specialized action target');
     }
+    if (a?.kind==='operation') checkOperationPins(lib.structure,a,(node.pins ?? []) as Context[]);
     if (a?.kind==='operation' && a.receiverRoleId && !lib.structure.some(role=>
         role.id===a.receiverRoleId && role.typeId===a.receiverTypeId)) throw Error('Invalid receiver role');
     if (a?.kind==='operation' && !lib.structure.some(o=>o.kind==='operation' &&

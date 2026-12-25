@@ -21,7 +21,10 @@ export function LibraryManager({ library, onChange, pending, onPending }: {
   const [selected, setSelected] = useState<string | null>(null);
   const [siteId, setSiteId] = useState('');
   const [conditionId, setConditionId] = useState('');
-  const [draft, setDraft] = useState('');
+  // Track live records across undo/redo until the user starts a draft.
+  const [localDraft, setDraft] = useState<string | null>(null);
+  const liveRow = selected === null ? undefined : library[kind].find(row => row.id === selected);
+  const draft = localDraft ?? (liveRow ? JSON.stringify(liveRow, null, 2) : '');
   const [message, setMessage] = useState('');
   const [open, setOpen] = useState(false);
   const [choices, setChoices] = useState(new Map<string, 'keep' | 'update' | 'copy'>());
@@ -46,7 +49,7 @@ export function LibraryManager({ library, onChange, pending, onPending }: {
     setSiteId('');
     setConditionId(typeof row.conditionId === 'string' ? row.conditionId : '');
     setSelected(row.id);
-    setDraft(JSON.stringify(row, null, 2));
+    setDraft(null);
   }
 
   function create() {
@@ -63,6 +66,7 @@ export function LibraryManager({ library, onChange, pending, onPending }: {
 
   function save() {
     const row: RecordData = JSON.parse(draft);
+    if (selected !== null && !liveRow) throw new Error('The selected record is no longer available.');
     if (selected !== null && row.id !== selected) throw new Error('An existing record ID is immutable.');
     if (selected === null && library[kind].some(entry => entry.id === row.id)) throw new Error('That ID already exists.');
     const next = kind === 'processes' ? saveProcessRecord(library, row) : readLibrary({ ...library, [kind]: [
@@ -82,7 +86,7 @@ export function LibraryManager({ library, onChange, pending, onPending }: {
     if (window.confirm('Delete this library record?')) {
       onChange(next);
       setSelected(null);
-      setDraft('');
+      setDraft(null);
     }
   }
 
@@ -98,7 +102,7 @@ export function LibraryManager({ library, onChange, pending, onPending }: {
         <label>Library <select value={kind} onChange={event => {
           setKind(event.target.value as Collection);
           setSelected(null);
-          setDraft('');
+          setDraft(null);
         }}>
           {collections.map(key => <option value={key} key={key}>{labels[key]}</option>)}
         </select></label>
@@ -113,7 +117,7 @@ export function LibraryManager({ library, onChange, pending, onPending }: {
           {row.name && <small>{row.id}</small>}
         </li>)}
       </ul>
-      {draft && <>
+      {(localDraft !== null || liveRow !== undefined) && <>
         <label>Record JSON <textarea rows={8} value={draft} spellCheck={false}
           onChange={event => setDraft(event.target.value)} /></label>
         <div className="process-inspector-actions">
@@ -143,7 +147,7 @@ export function LibraryManager({ library, onChange, pending, onPending }: {
             { conditionId: conditionId || null, wrapper: selectedUsage.wrapper }));
           setSiteId('');
           setSelected(null);
-          setDraft('');
+          setDraft(null);
         })}>Edit this use</button>
       </div>}
       {pending && <section aria-label="Library import preview">

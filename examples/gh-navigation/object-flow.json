@@ -1,0 +1,258 @@
+{
+ "format": "activity-diagram-layout",
+ "version": 2,
+ "meta": {
+  "name": "object-flow"
+ },
+ "has_saved_layout": true,
+ "lanes": [
+  {
+   "id": "L",
+   "name": "Orders",
+   "x": 0,
+   "width": 1430,
+   "height": 610,
+   "order": 0
+  }
+ ],
+ "nodes": [
+  {
+   "id": "Start",
+   "type": "action",
+   "label": "Start",
+   "lane": "L",
+   "x": 35.0,
+   "y": 278.0,
+   "width": 110,
+   "height": 44
+  },
+  {
+   "id": "Done",
+   "type": "action",
+   "label": "Done",
+   "lane": "L",
+   "x": 1275.0,
+   "y": 278.0,
+   "width": 110,
+   "height": 44
+  },
+  {
+   "id": "Read",
+   "type": "action",
+   "label": "Read",
+   "lane": "L",
+   "x": 245.0,
+   "y": 278.0,
+   "width": 110,
+   "height": 44
+  },
+  {
+   "id": "Check",
+   "type": "action",
+   "label": "Check",
+   "lane": "L",
+   "x": 443.0,
+   "y": 278.0,
+   "width": 110,
+   "height": 44
+  },
+  {
+   "id": "Pay",
+   "type": "action",
+   "label": "Pay",
+   "lane": "L",
+   "x": 641.0,
+   "y": 278.0,
+   "width": 110,
+   "height": 44
+  },
+  {
+   "id": "Pack",
+   "type": "action",
+   "label": "Pack",
+   "lane": "L",
+   "x": 839.0,
+   "y": 278.0,
+   "width": 110,
+   "height": 44
+  },
+  {
+   "id": "Ship",
+   "type": "action",
+   "label": "Ship",
+   "lane": "L",
+   "x": 1037.0,
+   "y": 278.0,
+   "width": 110,
+   "height": 44
+  },
+  {
+   "id": "Invoice",
+   "type": "object",
+   "label": "Invoice",
+   "lane": "L",
+   "x": 35.0,
+   "y": 453.0,
+   "width": 110,
+   "height": 44
+  },
+  {
+   "id": "Receipt",
+   "type": "object",
+   "label": "Receipt",
+   "lane": "L",
+   "x": 1275.0,
+   "y": 453.0,
+   "width": 110,
+   "height": 44
+  }
+ ],
+ "edges": [
+  {
+   "id": "Start-Read",
+   "kind": "control",
+   "to": "Read",
+   "sourcePort": {
+    "side": "right",
+    "ratio": 0.5
+   },
+   "targetPort": {
+    "side": "left",
+    "ratio": 0.5
+   },
+   "manual": true,
+   "waypoints": [],
+   "from": "Start"
+  },
+  {
+   "id": "Read-Check",
+   "kind": "control",
+   "to": "Check",
+   "sourcePort": {
+    "side": "right",
+    "ratio": 0.5
+   },
+   "targetPort": {
+    "side": "left",
+    "ratio": 0.5
+   },
+   "manual": true,
+   "waypoints": [],
+   "from": "Read"
+  },
+  {
+   "id": "Check-Pay",
+   "kind": "control",
+   "to": "Pay",
+   "sourcePort": {
+    "side": "right",
+    "ratio": 0.5
+   },
+   "targetPort": {
+    "side": "left",
+    "ratio": 0.5
+   },
+   "manual": true,
+   "waypoints": [],
+   "from": "Check"
+  },
+  {
+   "id": "Pay-Pack",
+   "kind": "control",
+   "to": "Pack",
+   "sourcePort": {
+    "side": "right",
+    "ratio": 0.5
+   },
+   "targetPort": {
+    "side": "left",
+    "ratio": 0.5
+   },
+   "manual": true,
+   "waypoints": [],
+   "from": "Pay"
+  },
+  {
+   "id": "Pack-Ship",
+   "kind": "control",
+   "to": "Ship",
+   "sourcePort": {
+    "side": "right",
+    "ratio": 0.5
+   },
+   "targetPort": {
+    "side": "left",
+    "ratio": 0.5
+   },
+   "manual": true,
+   "waypoints": [],
+   "from": "Pack"
+  },
+  {
+   "id": "Ship-Done",
+   "kind": "control",
+   "to": "Done",
+   "sourcePort": {
+    "side": "right",
+    "ratio": 0.5
+   },
+   "targetPort": {
+    "side": "left",
+    "ratio": 0.5
+   },
+   "manual": true,
+   "waypoints": [],
+   "from": "Ship"
+  },
+  {
+   "id": "Invoice-Check",
+   "kind": "object",
+   "to": "Check",
+   "sourcePort": {
+    "side": "right",
+    "ratio": 0.5
+   },
+   "targetPort": {
+    "side": "left",
+    "ratio": 0.5
+   },
+   "manual": true,
+   "waypoints": [],
+   "from": "Invoice"
+  },
+  {
+   "id": "Pay-Receipt",
+   "kind": "object",
+   "to": "Receipt",
+   "sourcePort": {
+    "side": "right",
+    "ratio": 0.5
+   },
+   "targetPort": {
+    "side": "left",
+    "ratio": 0.5
+   },
+   "manual": true,
+   "waypoints": [],
+   "from": "Pay"
+  }
+ ],
+ "hierarchies": [
+  {
+   "id": "Order",
+   "name": "Order",
+   "memberNodes": [
+    "Read",
+    "Check",
+    "Pay",
+    "Pack",
+    "Ship"
+   ],
+   "entryNode": "Read",
+   "parentId": null,
+   "childIds": []
+  }
+ ],
+ "regions": [],
+ "notes": []
+}

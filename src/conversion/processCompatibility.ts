@@ -4,6 +4,8 @@ export type ProcessTarget = 'SD' | 'SMD' | 'AD' | 'IOD';
 export type DefinitionKind = 'interaction' | 'SD' | 'SMD' | 'AD' | 'IOD';
 export interface ProcessDefinition { kind: DefinitionKind; source: string; origin?: string }
 export interface CheckOptions {
+  /** Preserve the earlier equation precedence when checking a recorded diagram source. */
+  allowRecordedPrecedence?: boolean;
   definitions?: Readonly<Record<string, ProcessDefinition>>;
   interactions?: Readonly<Record<string, unknown>>;
   /** Inline SD boundaries supplied by the IOD model, in source offsets. */
@@ -61,7 +63,7 @@ const labels: Record<ProcessTarget, string> = {
   AD: 'Activity Diagram', IOD: 'Interaction Overview Diagram',
 };
 export function checkProcess(source: string, target: ProcessTarget, options: CheckOptions = {}): ProcessCheck {
-  const parsed = parseProcess(source);
+  const parsed = parseProcess(source, options.allowRecordedPrecedence);
   const diagnostics: CompatibilityDiagnostic[] = parsed.diagnostics.map(d => {
     const origin = options.sourceMap?.find(m => d.span.start.offset >= m.start && d.span.start.offset < m.end)?.elementId;
     return { ...d, source, ...(origin ? { origin } : {}) };
@@ -97,7 +99,7 @@ export function checkProcess(source: string, target: ProcessTarget, options: Che
         report('PROCESS_RECURSIVE_REFERENCE', `Recursive reference to ${ref.text} cannot be displayed by the current checker.`, ref, text, path, origin);
         return;
       }
-      const nested = parseProcess(def.source);
+      const nested = parseProcess(def.source, options.allowRecordedPrecedence);
       const nextPath = [...path, key];
       if (!nested.ast) {
         for (const d of nested.diagnostics) diagnostics.push({ ...d, source: def.source, path: nextPath, origin: def.origin });

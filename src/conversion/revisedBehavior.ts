@@ -263,7 +263,7 @@ export function readRevisedBehavior(
     if (body === undefined) {
       throw new Error(`Undefined process reference "${name}".`);
     }
-    const parsed = parseProcess(body);
+    const parsed = parseProcess(body, options?.allowRecordedPrecedence);
     if (!parsed.ast) {
       const msg = parsed.diagnostics.map((d) => d.message).join(' ');
       throw new Error(`Cannot parse equation "${name}": ${msg}`);

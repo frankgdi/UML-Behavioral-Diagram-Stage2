@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { syncOperationLinks } from '../shared/libraries/operationLinks';
 import { useOptionalStructure } from './mns/structureContext';
 import * as structureModel from '../bdd/integration.mjs';
 import type { RecordData } from '../shared/libraries/model';
@@ -26,6 +28,14 @@ function inferFamily(row: RecordData): StructureFamily {
 export function ProjectLibraryManager(props: Parameters<typeof LibraryManager>[0]) {
   const structure = useOptionalStructure();
   const snapshot = structure?.lib;
+  // The existing structure provider owns the undo stack. Reconcile the exchange
+  // after BDD/IBD edits, undo, redo and reopening projects with older signatures.
+  const { library: exchange, onChange } = props;
+  useLayoutEffect(() => {
+    if (!snapshot) return;
+    const resolved = syncOperationLinks(exchange, snapshot.features);
+    if (resolved !== exchange) onChange(resolved);
+  }, [snapshot, exchange, onChange]);
   const live = families.flatMap(family => ((snapshot?.[family] ?? []) as RecordData[])
     .map(row => ({ ...row, recordFamily: family })));
   const library = {
@@ -48,7 +58,7 @@ export function ProjectLibraryManager(props: Parameters<typeof LibraryManager>[0
       const next = structureModel.read(JSON.stringify({ ...base, ...mapped, views }));
       if (structure.current()) structure.commit(next);
       else structure.load(next);
-      props.onChange({ ...updated, structure: normalizedStructure });
+      props.onChange(syncOperationLinks({ ...updated, structure: normalizedStructure }, next.features));
     } else {
       props.onChange({ ...updated, structure: props.library.structure });
     }

@@ -92,3 +92,22 @@ it('blocks recursive proposals before committing to the project',()=>{
   expect(()=>proposeReferences(input,projectInput(station,'P1').context,station)).toThrow(/Recursive/);
   expect(station.processes[0].expression).toBe('ref Acquire');
 });
+
+import { checkLibraryGraph } from '../../src/activity/libraryBindings';
+it('checks explicit operation pins against ordered BDD parameters without binding by operation name',()=>{
+  const library=structuredClone(station);
+  const {input}=generate(library,'P2');
+  const n=input.nodes.find(n=>n.usageId==='S1');
+  n.pins=[{id:'in',dir:'in',type:'Sensor'},{id:'out',dir:'out',type:'Boolean'}];
+  Object.assign(n.invocation,{argumentPins:['in'],arguments:['device'],resultPin:'out'});
+  const check=()=>checkLibraryGraph(input,{library,processId:'P2'});
+  expect(check).not.toThrow();
+  const parameter=(id,order,direction,typeId)=>({id,order,direction,typeId,ownerId:'OP1',recordFamily:'features',kind:'parameter'});
+  library.structure.push(parameter('ret',1,'return','BOOL'),parameter('device',0,'in','B2'));
+  expect(check).not.toThrow();
+  n.pins[1].type='Sensor';
+  expect(check).toThrow(/return pin/);
+  n.pins[1].type='BOOL';
+  n.pins[0].type='Boolean';
+  expect(check).toThrow(/argument pin/);
+});

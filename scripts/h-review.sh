@@ -33,6 +33,7 @@ sleep 1
 kill -0 "$web" "$static"
 job semantic node tests/browser/activity-semantic-integration.cjs
 job hierarchy python3 scripts/e2e_activity_hierarchy.py "$GHIP_ACTIVITY_URL" "$out/navigation"
+CHROMIUM_PATH="$CHROME_PATH" job structure-sync python3 tests/browser/member3_structure.py "$GHIP_ACTIVITY_URL"
 for f in tests/browser/*.mjs tests/{integration,m,s-group}/*.browser.mjs tests/browser/{activity-phase5,afo-a}.cjs scripts/check-*views.cjs;do job "$(basename "$f")" node "$f";done
 for flag in --phase3 --phase3-extra --phase4 --lanes --collections --partition-demo --edge-constraint --decision-input-behavior --transformation --structural-link-actions --selection --action-parameters --actions --accept-event --data-demo;do job "semantic$flag" node tests/browser/activity-semantic-integration.cjs $flag;done
 for flag in '' --loop --conditional;do job "structured$flag" node tests/browser/activity-structured-activity.cjs $flag;done

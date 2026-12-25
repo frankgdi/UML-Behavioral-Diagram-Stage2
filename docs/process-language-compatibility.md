@@ -40,11 +40,13 @@ The exported `compatibilityRules` table is the executable source of the followin
 | Defer, invariant | SMD | Attribute values retain their locations |
 | Quoted region name | SD, SMD, AD, IOD | Grouping context determines rendering |
 
-The exported `conversionAvailability` records alternative targets suggested for state constructs. These suggestions mean the user may select the indicated target. Actual cross-diagram conversion remains subject to the existing converter rules, including constraints on nested references and object flows. The existing recorded-diagram conversion path retains its earlier program grammar and target validation. The new expression editor and preview path enforce the revised grammar.
+The exported `conversionAvailability` records alternative targets suggested for state constructs. Actual cross-diagram conversion remains subject to the existing converter rules, including constraints on nested references and object flows.
 
 ## Grammar decisions
 
-A chain uses one operator family. The spellings `>>`, `.` and `strict` belong to the same family. Thus `a >> b . c` is legal, while `a seq b strict c` requires parentheses. The supplied grammar can be read as allowing precedence between these operators. The checker follows the assignment's explicit grouping requirement and suggests parentheses on mixed chains.
+The equation parser, PrettyAD, Pretty Sequence and the revised checker share token handling, operator-chain parsing and condition delimiters in `src/conversion/core/language/`. Each grammar supplies its operator rules, syntax extensions and AST adapter.
+
+New expressions use one operator family per chain. The spellings `>>`, `.` and `strict` belong to the same family. Thus `a >> b . c` is legal, while `a seq b strict c` requires parentheses. When the panel loads a diagram's recorded source, Check and Generate preview can use the earlier equation precedence for a mixed chain. Editing that source returns to the grouping requirement. The checker reports positions in the original text in both cases.
 
 The first guarded alternative supplies two guards, and each following alternative supplies one. Missing guards and the explicit dash are retained. For example, `a alt b alt[g3] c` retains two missing guards and the third guard. A single first guard is rejected because its operand is ambiguous.
 

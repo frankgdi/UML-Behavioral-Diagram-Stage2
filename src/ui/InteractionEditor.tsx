@@ -12,6 +12,7 @@ import * as B from '../bdd/integration.mjs';
 import { definitionFromDraft, draftFromDefinition, list, MESSAGE_SORT_OPTIONS, opt, validateDefinition, type Draft } from './interactionDraft';
 import { listDeclaredOperations, listDeclaredSignals, useOptionalStructure } from './mns/structureContext';
 import { linkedDefinition, linkedUsage, publishInteraction } from '../shared/libraries/interaction';
+import { resolveOperation } from '../shared/libraries/operationLinks';
 import { SharedLibraryContext } from './sharedLibraryContext';
 import './interactionEditor.css';
 
@@ -90,11 +91,17 @@ export function InteractionEditor(props: InteractionEditorProps) {
   const exchange = shared?.library;
   const exchangeRef = useRef(exchange);
   exchangeRef.current = exchange;
+  const structure = useOptionalStructure();
+  const declaredOps = useMemo(() => listDeclaredOperations(structure?.lib ?? null), [structure?.lib]);
+  const operationNames = useMemo(() => new Map(declaredOps.map(op => [op.id, op.name])), [declaredOps]);
+  const namesRef = useRef(operationNames);
+  namesRef.current = operationNames;
   const [sharedInteractionId, setSharedInteractionId] = useState('');
   const [sharedConditionId, setSharedConditionId] = useState('');
   useEffect(() => {
     const currentExchange = exchangeRef.current;
-    const linked = definition && currentExchange ? linkedDefinition(currentExchange, definition) : definition;
+    const current = definition && currentExchange ? linkedDefinition(currentExchange, definition) : definition;
+    const linked = current && resolveOperation(current, namesRef.current);
     const usage = definition && currentExchange ? linkedUsage(currentExchange, definition) : undefined;
     setSharedInteractionId(typeof usage?.interactionId === 'string' ? usage.interactionId : '');
     setSharedConditionId(typeof usage?.conditionId === 'string' ? usage.conditionId : '');
@@ -102,8 +109,6 @@ export function InteractionEditor(props: InteractionEditorProps) {
     setDraft(linked ? draftFromDefinition(linked) : null);
     setError(null);
   }, [definition]);
-  const structure = useOptionalStructure();
-  const declaredOps = useMemo(() => listDeclaredOperations(structure?.lib ?? null), [structure?.lib]);
   const declaredSignals = useMemo(() => listDeclaredSignals(structure?.lib ?? null), [structure?.lib]);
   const libraryIds = useMemo(() => Object.keys(library).sort(), [library]);
   if (!definition || !draft || !base) return null;
@@ -126,8 +131,9 @@ export function InteractionEditor(props: InteractionEditorProps) {
             smd: { ...otherExisting.smd, inheritedGuards: base.smd?.inheritedGuards, inheritedSources: base.smd?.inheritedSources },
           }
         : otherExisting;
-    setBase(loaded);
-    setDraft(draftFromDefinition(loaded));
+    const resolved = resolveOperation(loaded, operationNames);
+    setBase(resolved);
+    setDraft(draftFromDefinition(resolved));
     setError(null);
   };
 
@@ -171,8 +177,9 @@ export function InteractionEditor(props: InteractionEditorProps) {
         inheritedSources: current.smd?.inheritedSources,
       },
     } as InteractionDefinition;
-    setBase(next);
-    setDraft(draftFromDefinition(next));
+    const resolved = resolveOperation(next, operationNames);
+    setBase(resolved);
+    setDraft(draftFromDefinition(resolved));
   }
 
   function loadSharedCondition(id: string) {

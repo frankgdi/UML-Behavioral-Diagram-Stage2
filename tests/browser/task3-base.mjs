@@ -71,7 +71,16 @@ async function checkWorkspace(server) {
     const collapsedActivity = JSON.parse(await save());
     delete collapsedActivity.meta.savedAt;
     delete fullActivity.meta.savedAt;
-    assert.deepEqual(collapsedActivity, fullActivity);
+    // G/H now saves a presentation record on explicit hierarchy navigation.
+    // Verify every new field, then compare every original document field.
+    const camera=collapsedActivity.meta.navigationGH.camera;
+    assert.ok([camera.x,camera.y,camera.k].every(Number.isFinite) && camera.k>0);
+    assert.deepEqual(collapsedActivity, {
+      ...fullActivity, meta: { ...fullActivity.meta, navigationGH: {
+        camera, display:{rootId:null,depth:null,expansion:{processing:false}},
+        external:true,level:null,modes:{},offsets:{},windows:{},
+      }},
+    });
     const exportSvg = (await save('Export SVG')).toString();
     assert.equal((exportSvg.match(/data-hierarchy="/g) ?? []).length, 3);
     const exportPng = await save('PNG');

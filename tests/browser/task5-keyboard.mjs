@@ -15,6 +15,7 @@ let failed = 0;
 async function scenario(name, test, location = url) {
   const page = await browser.newPage({ viewport });
   page.setDefaultTimeout(5000);
+  page.setDefaultNavigationTimeout(30000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {

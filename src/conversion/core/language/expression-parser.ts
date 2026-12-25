@@ -6,34 +6,26 @@ import type {
   SequenceNode,
   WeakSequenceNode,
 } from "./ast";
-import { lex, type ParserDialect } from "./lexer";
+import type { ParserDialect } from "./lexer";
+import { ExpressionSyntax, recordedChainPrecedence } from "./expression-syntax";
 import { syntaxDiagnostic } from "./syntax-diagnostics";
 import { TOKEN_TYPES as T, type Token, type TokenType } from "./token-types";
 
 const CHAIN_OPERATORS = [T.continuationChain, T.alt, T.par] as const;
-const PROGRAM_PRECEDENCE = [[T.continuationChain], [T.alt], [T.par]];
 const PRETTY_PRECEDENCE = [CHAIN_OPERATORS];
-const CLOSING_DELIMITERS = new Map<TokenType, TokenType>([
-  [T.leftParen, T.rightParen],
-  [T.leftBracket, T.rightBracket],
-  [T.leftBrace, T.rightBrace],
-]);
 
 export function mergeSpans(first: SourceSpan, last: SourceSpan): SourceSpan {
   return { start: first.start, end: last.end };
 }
 
-export abstract class ExpressionParser<Node extends { kind: string; span: SourceSpan }> {
+export abstract class ExpressionParser<Node extends { kind: string; span: SourceSpan }> extends ExpressionSyntax {
   protected readonly diagnostics: Diagnostic[];
   protected currentEquationName?: string;
-  private readonly tokens: Token[];
-  private index = 0;
   private depth = 0;
 
-  constructor(protected readonly source: string, protected readonly dialect: ParserDialect) {
-    const { tokens, diagnostics } = lex(source, dialect);
-    this.tokens = tokens;
-    this.diagnostics = diagnostics;
+  constructor(source: string, dialect: ParserDialect) {
+    super(source, dialect);
+    this.diagnostics = this.lexicalDiagnostics;
   }
 
   protected abstract common(node: CommonExpressionNode<Node>): Node;
@@ -62,7 +54,7 @@ export abstract class ExpressionParser<Node extends { kind: string; span: Source
       return this.report("PARSE_EXPRESSION_DEPTH", "Expression is nested too deeply.");
     }
     this.depth++;
-    const precedence = this.dialect === "program" ? PROGRAM_PRECEDENCE : PRETTY_PRECEDENCE;
+    const precedence = this.dialect === "program" ? recordedChainPrecedence : PRETTY_PRECEDENCE;
     const expression = this.parseChain(precedence, 0);
     this.depth--;
     return expression;
@@ -71,52 +63,43 @@ export abstract class ExpressionParser<Node extends { kind: string; span: Source
   private parseChain(precedence: ReadonlyArray<readonly TokenType[]>, level: number): Node | null {
     const operators = precedence[level];
     if (!operators) return this.parseSequence();
-    const first = this.parseChain(precedence, level + 1);
-    if (!first || !operators.includes(this.peek().type)) return first;
-
-    const operator = this.advance();
-    const branches = [first];
     let guards: string[] | undefined;
-    if (operator.type === T.alt && this.check(T.leftBracket)) {
-      const parts = this.readConditions("alt", "list");
-      if (!parts) return null;
-      if (parts.length !== 2) {
-        return this.report("PARSE_GUARDED_ALTERNATIVE_ARITY", "A guarded alternative requires exactly two guards.", operator);
-      }
-      guards = parts;
-    }
-
-    let branchOperator = operator;
-    for (;;) {
-      if (!this.canStartPrimary()) return this.reportMissingOperand(branchOperator);
-      const branch = this.parseChain(precedence, level + 1);
-      if (!branch) return null;
-      branches.push(branch);
-      if (!this.match(operator.type)) break;
-      branchOperator = this.previous();
-      if (operator.type !== T.alt) continue;
-      if (this.dialect !== "program") {
-        if (guards || this.check(T.leftBracket)) {
-          return this.report("PARSE_GUARDED_ALTERNATIVE_ARITY", "Group a guarded alternative with parentheses before adding another 'alt' branch.", branchOperator);
+    const chain = this.readChain({
+      family: token => operators.includes(token.type) ? token.type : undefined,
+      operand: operator => operator && !this.canStartPrimary()
+        ? this.reportMissingOperand(operator)
+        : this.parseChain(precedence, level + 1),
+      beforeOperand: (operator, { operands, operators: previousOperators }) => {
+        if (operator.type !== T.alt) return true;
+        const first = previousOperators.length === 0;
+        const hasGuard = this.check(T.leftBracket);
+        if (!first && this.dialect !== "program" && (guards || hasGuard)) {
+          this.report("PARSE_GUARDED_ALTERNATIVE_ARITY", "Group a guarded alternative with parentheses before adding another 'alt' branch.", operator);
+          return false;
         }
-      } else if (this.check(T.leftBracket)) {
+        if (!hasGuard) {
+          guards?.push("");
+          return true;
+        }
         const parts = this.readConditions("alt", "list");
-        if (!parts) return null;
-        if (parts.length !== 1) {
-          return this.report("PARSE_GUARDED_ALTERNATIVE_ARITY", "Each subsequent 'alt' accepts one guard.", branchOperator);
+        if (!parts) return false;
+        if (parts.length !== (first ? 2 : 1)) {
+          this.report("PARSE_GUARDED_ALTERNATIVE_ARITY", first
+            ? "A guarded alternative requires exactly two guards."
+            : "Each subsequent 'alt' accepts one guard.", operator);
+          return false;
         }
-        guards ??= Array<string>(branches.length).fill("");
-        guards.push(parts[0]);
-      } else {
-        guards?.push("");
-      }
-    }
+        guards ??= first ? [] : Array<string>(operands.length).fill("");
+        guards.push(...parts);
+        return true;
+      },
+      mixed: () => this.report("PARSE_MIXED_CHAIN_OPERATORS", "Mixed chain operators require parentheses."),
+    });
+    if (!chain) return null;
+    const { operands: branches, operators: [operator] } = chain;
+    if (!operator) return branches[0];
 
-    if (operators.includes(this.peek().type)) {
-      return this.report("PARSE_MIXED_CHAIN_OPERATORS", "Mixed chain operators require parentheses.");
-    }
-
-    const span = mergeSpans(first.span, branches[branches.length - 1].span);
+    const span = mergeSpans(branches[0].span, branches[branches.length - 1].span);
     if (operator.type === T.continuationChain) {
       return this.common({ kind: "ContinuationChain", elements: branches, span });
     }
@@ -319,33 +302,23 @@ export abstract class ExpressionParser<Node extends { kind: string; span: Source
   protected readConditions(owner: string, mode: "text" | "list" | "optional"): string[] | null {
     if (!this.expect(T.leftBracket, "PARSE_EXPECTED_LEFT_BRACKET", `Expected '[' after '${owner}'.`)) return null;
     const parts: string[] = [];
-    const closing: TokenType[] = [];
-    let start = this.previous().span.end.offset;
-    let lexemes: string[] = [];
-    while (!this.check(T.eof) && !this.check(T.newline)) {
-      const token = this.advance();
-      const atEnd = token.type === T.rightBracket && !closing.length;
-      if (atEnd || (mode === "list" && token.type === T.comma && !closing.length)) {
-        const part = this.dialect === "program"
-          ? lexemes.join(" ")
-          : this.source.slice(start, token.span.start.offset).trim();
-        if (!part && mode !== "optional") {
-          return this.report("PARSE_EXPECTED_CONDITION", `Expected a condition in ${owner}[...].`, token);
-        }
-        parts.push(part);
-        if (atEnd) return parts;
-        start = token.span.end.offset;
-        lexemes = [];
-        continue;
+    do {
+      const start = this.previous().span.end.offset;
+      const tokens = this.readConditionTokens(
+        token => token.type === T.rightBracket || (mode === "list" && token.type === T.comma),
+        token => this.report("PARSE_MISMATCHED_CONDITION_DELIMITER", `Mismatched delimiter in ${owner}[...].`, token),
+      );
+      if (!tokens) return null;
+      if (this.check(T.eof) || this.check(T.newline)) break;
+      const part = this.dialect === "program"
+        ? tokens.map(token => token.lexeme).join(" ")
+        : this.source.slice(start, this.peek().span.start.offset).trim();
+      if (!part && mode !== "optional") {
+        return this.report("PARSE_EXPECTED_CONDITION", `Expected a condition in ${owner}[...].`);
       }
-      const delimiter = CLOSING_DELIMITERS.get(token.type);
-      if (delimiter) closing.push(delimiter);
-      if ((token.type === T.rightParen || token.type === T.rightBracket || token.type === T.rightBrace) &&
-          closing.pop() !== token.type) {
-        return this.report("PARSE_MISMATCHED_CONDITION_DELIMITER", `Mismatched delimiter in ${owner}[...].`, token);
-      }
-      lexemes.push(token.lexeme);
-    }
+      parts.push(part);
+      if (this.match(T.rightBracket)) return parts;
+    } while (this.match(T.comma));
     return this.report("PARSE_EXPECTED_RIGHT_BRACKET", `Expected ']' after the ${owner} condition.`);
   }
 
@@ -400,17 +373,4 @@ export abstract class ExpressionParser<Node extends { kind: string; span: Source
     return this.peek().type === type;
   }
 
-  protected advance(): Token {
-    const token = this.peek();
-    if (token.type !== T.eof) this.index++;
-    return token;
-  }
-
-  protected peek(offset = 0): Token {
-    return this.tokens[Math.min(this.index + offset, this.tokens.length - 1)];
-  }
-
-  protected previous(): Token {
-    return this.tokens[Math.max(0, this.index - 1)];
-  }
 }

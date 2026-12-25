@@ -40,6 +40,17 @@ describe('revised process language', () => {
     expect(attr.binding).toBe('"orders"');
   });
 
+  it('uses matching delimiters in conditions for authored and recorded source', () => {
+    const malformed = 'i1 alt[ready(1},g2] i2';
+    for (const allowRecordedPrecedence of [false, true]) {
+      expect(parseProcess(malformed, allowRecordedPrecedence)).toMatchObject({
+        ast: null, diagnostics: [{ text: '}', span: { start: { column: 15 } } }],
+      });
+    }
+    const valid = parseProcess('i1 alt[ready({a: [1,2]}),g2] i2');
+    expect(valid.ast?.guards?.map(g => g.text)).toEqual(['ready({a: [1,2]})', 'g2']);
+  });
+
   it.each([
     ['i1 seq (i2 par )', 16],
     ['i1 alt i2 par i3', 11],

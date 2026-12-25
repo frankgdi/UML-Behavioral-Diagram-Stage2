@@ -322,7 +322,7 @@
           stroke:'#64748b','stroke-dasharray':'3 3','data-annotation-for':e.id})+'/>');
       }
       for (const l of edgeLabels(e)) {
-        const label = text(l.x, l.y, l.text, { size: STYLE.labelSize, anchor: l.anchor, halo: true });
+        const label = '<g '+attrs({'data-label-edge':e.id})+'>'+text(l.x, l.y, l.text, { size: STYLE.labelSize, anchor: l.anchor, halo: true })+'</g>';
         if (l.selection) labelParts.push('<g '+attrs({'data-selection-edge':e.id})+'>'+label+'</g>');
         else labelParts.push(l.transformation ? `<g ${attrs({ 'data-transformation-edge': e.id })}>${label}</g>` : label);
       }

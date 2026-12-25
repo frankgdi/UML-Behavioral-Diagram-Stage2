@@ -45,6 +45,27 @@ const targetMap: Array<['SD' | 'SMD' | 'AD', ConvertibleDiagramKind]> = [
   ['AD', 'activity'],
 ];
 
+it('checks and previews a recorded equation with its original operator precedence', () => {
+  const source = 'A = i1 seq i2 . C';
+  const project = makeProject(source, 'SD');
+  const options = { ...diagramCheckOptions(project), allowRecordedPrecedence: true };
+
+  expect(checkProcessDocument(source, 'SD')).toMatchObject({
+    validSyntax: false, diagnostics: [{ code: 'PROCESS_MIXED_CHAIN_OPERATORS' }],
+  });
+  expect(() => generateProcessDiagram(project, 'sequence')).toThrow(/require parentheses/);
+  const recorded = checkProcessDocument(source, 'SD', options);
+  expect(recorded).toMatchObject({
+    source, compatible: true, diagnostics: [],
+    ast: { kind: 'strict', children: [{ kind: 'seq' }, { kind: 'marker' }] },
+  });
+  const preview = generateProcessDiagram(project, 'sequence', options);
+  expect(JSON.parse(preview.file)).toMatchObject({
+    format: 'sequence-diagram',
+    fragments: [{ type: 'seq' }],
+  });
+});
+
 describe('Revised PA checker-to-generator parity (48 probes)', () => {
   it('builds all 30 compatible target/expression pairs and rejects all 18 incompatible pairs', () => {
     let built = 0;

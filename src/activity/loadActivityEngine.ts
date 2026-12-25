@@ -97,6 +97,7 @@ const SCRIPT_ORDER = [
   'activity-lib/samples.js',
   'activity-lib/storage.js',
   'activity-lib/hierarchy.js',
+  'activity-lib/navigation.js',
   'activity-lib/hierarchy-ui.js',
   'activity-lib/editor.js',
 ] as const;

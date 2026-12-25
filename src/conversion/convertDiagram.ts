@@ -8,7 +8,7 @@ import { flowDocument } from './flowDocuments';
 import { sequenceDocument } from './sequenceDocument';
 import { record, validateConversionContext } from './source';
 import { checkProcessDocument, diagramCheckOptions, expandRecordedReferences } from './processDocument';
-import { formatProcessDiagnostic } from './processCompatibility';
+import { formatProcessDiagnostic, type CheckOptions } from './processCompatibility';
 import type { ActivityProjection } from '../activity/semanticIntegration';
 
 const types = { 'state-machine': 'SMD', sequence: 'SD', activity: 'AD' } as const satisfies Partial<Record<DiagramKind, DiagramType>>;
@@ -40,12 +40,14 @@ function requireSequenceReferenceDefinitions(document: ReturnType<typeof sequenc
   return document;
 }
 
-function buildDiagram(project: DiagramProcessAlgebra, from: ConvertibleDiagramKind, to: ConvertibleDiagramKind, allowSame: boolean): DiagramConversion {
+type PreviewSyntax = Pick<CheckOptions, 'allowRecordedPrecedence'>;
+
+function buildDiagram(project: DiagramProcessAlgebra, from: ConvertibleDiagramKind, to: ConvertibleDiagramKind, allowSame: boolean, syntax?: PreviewSyntax): DiagramConversion {
   const sourceType = types[from];
   const targetType = types[to];
   try {
     if (from === to && !allowSame) throw new Error('Choose a different target diagram type.');
-    const checkOptions = allowSame ? diagramCheckOptions(project) : undefined;
+    const checkOptions = allowSame ? { ...diagramCheckOptions(project), ...syntax } : undefined;
     if (checkOptions) {
       const checked = checkProcessDocument(project.source, targetType, checkOptions);
       // Recorded documents may use the earlier program grammar, whose operator
@@ -119,5 +121,7 @@ function buildDiagram(project: DiagramProcessAlgebra, from: ConvertibleDiagramKi
 
 export function convertDiagram(project: DiagramProcessAlgebra, from: ConvertibleDiagramKind, to: ConvertibleDiagramKind): DiagramConversion { return buildDiagram(project, from, to, false); }
 
-export function generateProcessDiagram(project: DiagramProcessAlgebra, target: ConvertibleDiagramKind): DiagramConversion { return buildDiagram(project, target, target, true); }
+export function generateProcessDiagram(project: DiagramProcessAlgebra, target: ConvertibleDiagramKind, syntax?: PreviewSyntax): DiagramConversion {
+  return buildDiagram(project, target, target, true, syntax);
+}
 

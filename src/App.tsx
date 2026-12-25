@@ -23,6 +23,7 @@ import type { StructureHandle } from './ui/mns/structureContext';
 import { collectBehaviorEvidence } from './ui/mns/behaviorEvidence';
 
 import { migrateProcessRegistry } from './shared/libraries/process';
+import { projectOperationLinks } from './shared/libraries/operationLinks';
 import { SharedLibraryContext } from './ui/sharedLibraryContext';
 import { ProjectLibraryManager } from './ui/ProjectLibraryManager';
 import { collections, emptyLibrary, isLibrary, readLibrary, type Library } from './shared/libraries/model';
@@ -179,7 +180,7 @@ export function App({ preview = null }: { preview?: DiagramConversion | null } =
       const sharedStructure = structureRef.current?.exportStructureSnapshot?.();
       const sharedLibraries: Record<string, unknown> = {
         ...(sharedStructure ? { structure: sharedStructure } : {}),
-        ...(hadExchangeRef.current || (libraryEditedRef.current && hasLibraryData(library)) ? { exchange: library } : {}),
+        ...(hadExchangeRef.current || (libraryEditedRef.current && hasLibraryData(library)) ? { exchange: projectOperationLinks(library, sharedStructure) } : {}),
       };
       const { text, next } = saveSession(session, editors, activeDiagram, Object.keys(sharedLibraries).length ? sharedLibraries : undefined);
       downloadFile(projectFilename, text, 'application/json');
@@ -195,7 +196,7 @@ export function App({ preview = null }: { preview?: DiagramConversion | null } =
     (shared,diagrams) => {
       const restoreStructure = structureRef.current?.prepareStructureSnapshot?.(shared?.structure);
       const hadExchange = shared?.exchange !== undefined;
-      const nextLibrary = hadExchange ? readLibrary(shared.exchange) : migrateProcessRegistry(emptyLibrary(),diagrams['state-machine']);
+      const nextLibrary = hadExchange ? projectOperationLinks(readLibrary(shared.exchange), shared.structure) : migrateProcessRegistry(emptyLibrary(),diagrams['state-machine']);
       return () => {
         restoreStructure?.();
         hadExchangeRef.current = hadExchange;
