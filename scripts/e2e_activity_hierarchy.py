@@ -50,6 +50,26 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     check('nested sample restores 3 subactivity frames', frames() == 3, str(frames()))
 
+    # Display operations must not rewrite graph identity or manual geometry.
+    def drawing():
+        with pg.expect_download() as event:
+            ws.locator('[data-save-json]').click()
+        data = json.loads(event.value.path().read_text())
+        return {k: data[k] for k in ('nodes', 'edges', 'hierarchies')}
+    baseline = drawing()
+    depth = ws.locator('#activity-depth')
+    for n in ('1','2','3','4',''):
+        depth.select_option(n)
+        counts = (frames(), ws.locator('#canvas .node-hit').count())
+        check('depth '+(n or 'unlimited'), counts == {'1':(2,1),'2':(3,1)}.get(n,(3,5)), str(counts))
+    outer_id = ws.locator('.hierarchy-hit').first.get_attribute('data-id')
+    for command in ('toggle','toggle','locate'):
+        pg.mouse.click(*frame_top(outer_id),button='right')
+        label = menu_items()[4 if command=='toggle' else 5]
+        ws.locator('.hierarchy-menu button').nth(4 if command=='toggle' else 5).click()
+        check(label, frames()==(1 if label.startswith('Collapse') else 3))
+    ws.locator('[data-action=hierarchy-back]').click()
+    check('focus and back preserve nodes, routes and hierarchy', frames()==3 and drawing()==baseline)
     # 2. left-click a frame -> existing props panel shows the subactivity
     ids = ws.locator('#canvas .hierarchy-hit').evaluate_all('els => els.map(e => e.dataset.id)')
     outer = ids[0]
@@ -76,7 +96,7 @@ with sync_playwright() as p:
 
     # 4. frame context menu + nested/enclosing
     pg.mouse.click(*frame_top(hid), button='right'); pg.wait_for_timeout(150)
-    check('frame context menu has edit and view commands', menu_items() == ['Create Enclosing Subactivity', 'Create Nested Subactivity', 'Remove Subactivity', 'Modify Subactivity', 'Collapse Subactivity', 'Focus Subactivity'], str(menu_items()))
+    check('frame context menu has edit and view commands', menu_items() == ['Create Enclosing Subactivity', 'Create Nested Subactivity', 'Remove Subactivity', 'Modify Subactivity', 'Collapse Subactivity', 'Focus Subactivity', 'Restore Normal Display', 'Fade Contents', 'Hide Contents', 'Expand Compactly', 'Open in New Window'], str(menu_items()))
     ws.locator('.hierarchy-menu button', has_text='Create Nested Subactivity').click(); pg.wait_for_timeout(200)
     check('nested subactivity created', frames() == 2, str(frames()))
     pg.keyboard.press('Control+z'); pg.wait_for_timeout(200)
