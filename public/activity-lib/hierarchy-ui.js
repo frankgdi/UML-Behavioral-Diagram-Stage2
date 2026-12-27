@@ -47,6 +47,7 @@ window.ActivityHierarchyUI = {
       if (!viewService || draft || state.drag) return;
       const result = viewService(state.doc, viewState, viewSelection(), action);
       if (!result.ok) throw Error(result.error.message);
+      api.navigation().mark();
       viewState = result.value.state;
       if (action.kind === 'toggle' || action.kind === 'depth') api.render();
       else api.fit();
@@ -159,6 +160,9 @@ window.ActivityHierarchyUI = {
     };
     /** Runs a hierarchy command from the props panel or context menu; false if `cmd` is not one. */
     function run(cmd, id) {
+      if(cmd.startsWith('gh-')){api.navigation().run(cmd,id);return true;}
+      if(cmd==='hierarchy-toggle'&&api.navigation().toggling(id))return true;
+      if(cmd==='hierarchy-reset-view')api.navigation().reset();
       const fn = COMMANDS[cmd];
       if (!fn) return false;
       try { fn(id); } catch (err) { api.toast(err.message, 5000); }
@@ -192,7 +196,7 @@ window.ActivityHierarchyUI = {
     }
 
     function toggleLabel(id) {
-      return projection?.collapsedIds.includes(id) ? 'Expand Subactivity' : 'Collapse Subactivity';
+      return api.navigation().collapsed(id)||projection?.collapsedIds.includes(id) ? 'Expand Subactivity' : 'Collapse Subactivity';
     }
 
     // ---------------------------------------------------- canvas input --
@@ -246,7 +250,7 @@ window.ActivityHierarchyUI = {
         ['Create Nested Subactivity', 'hierarchy-nested', t.id],
         ['Remove Subactivity', 'hierarchy-remove', t.id],
         ['Modify Subactivity', 'hierarchy-modify', t.id],
-        ...(viewService ? [[toggleLabel(t.id), 'hierarchy-toggle', t.id], ['Focus Subactivity', 'hierarchy-locate', t.id]] : []),
+        ...(viewService ? [[toggleLabel(t.id), 'hierarchy-toggle', t.id], ['Focus Subactivity', 'hierarchy-locate', t.id],...api.navigation().menu(t.id)] : []),
       ]);
     };
     const onDocPointerDown = e => { if (menu && !menu.contains(e.target)) closeMenu(); };

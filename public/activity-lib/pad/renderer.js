@@ -588,7 +588,7 @@
             {size:STYLE.labelSize,anchor:l.anchor,halo:true})).join('')+'</g>');
       }
       for (const l of labels) {
-        const label = text(l.x, l.y, l.text, { size: STYLE.labelSize, anchor: l.anchor, halo: true });
+        const label = '<g '+attrs({'data-label-edge':e.id})+'>'+text(l.x, l.y, l.text, { size: STYLE.labelSize, anchor: l.anchor, halo: true })+'</g>';
         if (l.selection) labelParts.push('<g '+attrs({'data-selection-edge':e.id})+'>'+label+'</g>');
         else labelParts.push(l.transformation ? `<g ${attrs({ 'data-transformation-edge': e.id })}>${label}</g>` : label);
       }

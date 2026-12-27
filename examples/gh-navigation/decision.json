@@ -1,0 +1,195 @@
+{
+ "format": "activity-diagram-layout",
+ "version": 2,
+ "meta": {
+  "name": "decision"
+ },
+ "has_saved_layout": true,
+ "lanes": [
+  {
+   "id": "L",
+   "name": "Orders",
+   "x": 0,
+   "width": 1430,
+   "height": 610,
+   "order": 0
+  }
+ ],
+ "nodes": [
+  {
+   "id": "Start",
+   "type": "action",
+   "label": "Start",
+   "lane": "L",
+   "x": 35.0,
+   "y": 278.0,
+   "width": 110,
+   "height": 44
+  },
+  {
+   "id": "Done",
+   "type": "action",
+   "label": "Done",
+   "lane": "L",
+   "x": 1275.0,
+   "y": 278.0,
+   "width": 110,
+   "height": 44
+  },
+  {
+   "id": "Split",
+   "type": "decision",
+   "label": "",
+   "lane": "L",
+   "x": 314.0,
+   "y": 274.0,
+   "width": 52,
+   "height": 52
+  },
+  {
+   "id": "Approve",
+   "type": "action",
+   "label": "Approve",
+   "lane": "L",
+   "x": 605.0,
+   "y": 168.0,
+   "width": 110,
+   "height": 44
+  },
+  {
+   "id": "Reject",
+   "type": "action",
+   "label": "Reject",
+   "lane": "L",
+   "x": 605.0,
+   "y": 388.0,
+   "width": 110,
+   "height": 44
+  },
+  {
+   "id": "Combine",
+   "type": "merge",
+   "label": "",
+   "lane": "L",
+   "x": 944.0,
+   "y": 274.0,
+   "width": 52,
+   "height": 52
+  }
+ ],
+ "edges": [
+  {
+   "id": "Start-Split",
+   "kind": "control",
+   "to": "Split",
+   "sourcePort": {
+    "side": "right",
+    "ratio": 0.5
+   },
+   "targetPort": {
+    "side": "left",
+    "ratio": 0.5
+   },
+   "manual": true,
+   "waypoints": [],
+   "from": "Start"
+  },
+  {
+   "id": "Split-Approve",
+   "kind": "control",
+   "to": "Approve",
+   "sourcePort": {
+    "side": "right",
+    "ratio": 0.5
+   },
+   "targetPort": {
+    "side": "left",
+    "ratio": 0.5
+   },
+   "manual": true,
+   "waypoints": [],
+   "from": "Split"
+  },
+  {
+   "id": "Approve-Combine",
+   "kind": "control",
+   "to": "Combine",
+   "sourcePort": {
+    "side": "right",
+    "ratio": 0.5
+   },
+   "targetPort": {
+    "side": "left",
+    "ratio": 0.5
+   },
+   "manual": true,
+   "waypoints": [],
+   "from": "Approve"
+  },
+  {
+   "id": "Split-Reject",
+   "kind": "control",
+   "to": "Reject",
+   "sourcePort": {
+    "side": "right",
+    "ratio": 0.5
+   },
+   "targetPort": {
+    "side": "left",
+    "ratio": 0.5
+   },
+   "manual": true,
+   "waypoints": [],
+   "from": "Split"
+  },
+  {
+   "id": "Reject-Combine",
+   "kind": "control",
+   "to": "Combine",
+   "sourcePort": {
+    "side": "right",
+    "ratio": 0.5
+   },
+   "targetPort": {
+    "side": "left",
+    "ratio": 0.5
+   },
+   "manual": true,
+   "waypoints": [],
+   "from": "Reject"
+  },
+  {
+   "id": "Combine-Done",
+   "kind": "control",
+   "to": "Done",
+   "sourcePort": {
+    "side": "right",
+    "ratio": 0.5
+   },
+   "targetPort": {
+    "side": "left",
+    "ratio": 0.5
+   },
+   "manual": true,
+   "waypoints": [],
+   "from": "Combine"
+  }
+ ],
+ "hierarchies": [
+  {
+   "id": "Order",
+   "name": "Order",
+   "memberNodes": [
+    "Split",
+    "Approve",
+    "Reject",
+    "Combine"
+   ],
+   "entryNode": "Split",
+   "parentId": null,
+   "childIds": []
+  }
+ ],
+ "regions": [],
+ "notes": []
+}
